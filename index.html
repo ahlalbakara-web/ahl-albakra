@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#253A23">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>رحلة أهل البقرة</title>
+<meta name="claude:search" content="منصة تفاعلية لحفظ سورة البقرة كاملة ربعًا ربعًا (٢٠ ربعًا، صفحات المصحف ٢–٤٩) من أكاديمية رحلة أهل البقرة: صور صفحات المصحف، وتكرار الآيات وإخفاء الكلمات، والتثبيت والتربيط، وخريطة ذهنية تفاعلية، والتفسير الميسر، واختبارات حفظ ومتابعة التقدم. تصميم بالأخضر العميق والزيتوني والذهبي على خلفية عاجية، بشريط جانبي أخضر واتجاه عربي.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Cairo:wght@600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="shell">
+  <!-- التنقل الرئيسي: شريط جانبي على الكمبيوتر، وشريط سفلي على الجوال -->
+  <aside class="side" aria-label="التنقل الرئيسي">
+    <a class="brand" href="#home">
+      <img class="logo" src="images/logo.jpg" alt="شعار أكاديمية رحلة أهل البقرة">
+      <span><b>رحلة أهل البقرة</b><small>حفظ وتدبر سورة البقرة</small></span>
+    </a>
+    <nav class="side-nav">
+      <a href="#home" data-nav="home"><span class="ic" data-ic="home"></span><span>الرئيسية</span></a>
+      <a href="#rubs" data-nav="rubs"><span class="ic" data-ic="grid"></span><span>أرباع السورة</span></a>
+      <a href="#hifz" data-nav="hifz ikhfa tathbeet map tafsir" class="m-only"><span class="ic" data-ic="book"></span><span>التعلم</span></a>
+      <a href="#quiz" data-nav="quiz" class="m-only"><span class="ic" data-ic="target"></span><span>الاختبارات</span></a>
+      <a href="#review" data-nav="review" class="m-only"><span class="ic" data-ic="chart"></span><span>تقدمي</span></a>
+      <p class="side-h d-only">تعلّمي</p>
+      <a href="#hifz" data-nav="hifz" class="d-only"><span class="ic" data-ic="book"></span><span>الحفظ</span></a>
+      <a href="#ikhfa" data-nav="ikhfa" class="d-only"><span class="ic" data-ic="eyeoff"></span><span>إخفاء الكلمات</span></a>
+      <a href="#tathbeet" data-nav="tathbeet" class="d-only"><span class="ic" data-ic="link"></span><span>التثبيت والتربيط</span></a>
+      <a href="#map" data-nav="map" class="d-only"><span class="ic" data-ic="map"></span><span>الخريطة الذهنية</span></a>
+      <a href="#tafsir" data-nav="tafsir" class="d-only"><span class="ic" data-ic="scroll"></span><span>التفسير</span></a>
+      <p class="side-h d-only">قيّمي نفسك</p>
+      <a href="#quiz" data-nav="quiz" class="d-only"><span class="ic" data-ic="target"></span><span>الاختبارات</span></a>
+      <a href="#review" data-nav="review" class="d-only"><span class="ic" data-ic="chart"></span><span>المراجعة والتقدم</span></a>
+      <button type="button" class="fbside d-only" data-fb><span class="ic" data-ic="users"></span><span>رأيك يهمنا</span></button>
+      <p class="side-h soon-h">قريبًا</p>
+      <span class="soon"><span class="ic" data-ic="scroll"></span><span>التقارير الشهرية</span></span>
+      <span class="soon"><span class="ic" data-ic="award"></span><span>الشهادات</span></span>
+    </nav>
+  </aside>
+
+  <div class="main">
+    <!-- شريط السياق: أين أنا الآن + تغيير الربع + الإنجاز -->
+    <header class="ctx">
+      <nav class="crumbs" id="crumbs" aria-label="أنتِ هنا"></nav>
+      <div class="ctx-r">
+        <span class="pill" id="pill" title="إنجازك في الربع الحالي"><span class="ring xs" id="ring" style="--p:0"><i></i></span><b id="ringTxt">٠٪</b></span>
+        <div class="seg by" role="tablist" aria-label="طريقة الاختيار">
+          <button data-by="rub"><span class="lg">حسب </span>الربع</button>
+          <button data-by="page"><span class="lg">حسب </span>الصفحة</button>
+        </div>
+        <div class="stepper" id="rubWrap">
+          <button class="arw" id="rubPrev" aria-label="الربع السابق" title="الربع السابق">→</button>
+          <label class="rubsel"><span class="sr">اختيار الربع</span><select id="rubSelect" aria-label="اختيار الربع"></select></label>
+          <button class="arw" id="rubNext" aria-label="الربع التالي" title="الربع التالي">←</button>
+        </div>
+        <div class="stepper" id="pageWrap" hidden>
+          <button class="arw" id="pagePrev" aria-label="الصفحة السابقة" title="الصفحة السابقة">→</button>
+          <label class="rubsel"><span class="sr">اختيار الصفحة</span><select id="pageSelect" aria-label="اختيار الصفحة (الوجه)"></select></label>
+          <button class="arw" id="pageNext" aria-label="الصفحة التالية" title="الصفحة التالية">←</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- أقسام «التعلم» على الجوال (الاختبارات والمراجعة في الشريط السفلي) -->
+    <nav class="tabs" aria-label="أقسام الربع">
+      <div class="scroll" id="tabs">
+        <a href="#hifz" data-v="hifz"><span class="ic" data-ic="book"></span>الحفظ</a>
+        <a href="#ikhfa" data-v="ikhfa"><span class="ic" data-ic="eyeoff"></span>الإخفاء</a>
+        <a href="#tathbeet" data-v="tathbeet"><span class="ic" data-ic="link"></span>التثبيت</a>
+        <a href="#map" data-v="map"><span class="ic" data-ic="map"></span>الخريطة</a>
+        <a href="#tafsir" data-v="tafsir"><span class="ic" data-ic="scroll"></span>التفسير</a>
+      </div>
+    </nav>
+
+    <main id="view" aria-live="polite">
+      <p class="loading">جارٍ التحميل…</p>
+    </main>
+
+    <footer class="foot">
+      <p>صور المصحف هي المرجع المعتمد للنص القرآني. نص الآيات في التدريبات من مصحف المدينة برواية حفص (Tanzil)، والتفسير: التفسير الميسر – مجمع الملك فهد لطباعة المصحف الشريف. التلاوة: الشيخ محمود خليل الحصري (everyayah).</p>
+      <p class="no-print foot-l"><button class="linkbtn" id="tourBtn">جولة تعريفية في المنصة</button><button class="btn sm fbfoot" data-fb>رأيك يهمنا</button></p>
+    </footer>
+  </div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <button class="x" id="modalX" aria-label="إغلاق">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script src="js/data/baqarah-index.js"></script>
+<script src="js/data/baqarah-verses.js"></script>
+<script src="js/data/baqarah-lines.js"></script>
+<script src="js/data/rub1-content.js"></script>
+<script src="js/data/rub2-content.js"></script>
+<script src="js/data/rub3-content.js"></script>
+<script src="js/data/rub4-content.js"></script>
+<script src="js/data/rub5-content.js"></script>
+<script src="js/data/rub6-content.js"></script>
+<script src="js/data/rub7-content.js"></script>
+<script src="js/data/rub8-content.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/config.js"></script>
+<script src="js/demo/backend.js"></script>
+<script src="js/demo/gas-shim.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/feedback.js"></script>
+<script src="js/data/lines.js"></script>
+<script src="js/views-hifz.js"></script>
+<script src="js/views-study.js"></script>
+<script src="js/mindmap.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/home.js"></script>
+<script src="js/tour.js"></script>
+<script src="js/certificate.js"></script>
+<script src="js/views-account.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
