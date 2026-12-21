@@ -137,41 +137,193 @@
   async function copyText(t) { try { await navigator.clipboard.writeText(t); App.toast('تم نسخ التقرير'); } catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); App.toast('تم نسخ التقرير'); } catch (x) { App.toast('تعذّر النسخ'); } a.remove(); } }
 
   /* ================= الشهادات ================= */
-  const CERT_Q = ['إتمام حفظ الربع ', 'إتمام حفظ الحزب ', 'إتمام حفظ نصف سورة البقرة', 'إتمام حفظ سورة البقرة كاملة', 'التميّز والمواظبة'];
   function certForm(u, done) {
     UI.modal(`<form id="cForm" class="frm" novalidate><h3>شهادة تقدير لـ${esc(u.name)}</h3>
-      ${field('الإنجاز (يظهر بخط كبير)', `<input class="inp" id="cTitle" maxlength="120" placeholder="مثال: إتمام حفظ الربع الأول">`)}
-      <div class="row wrap">${CERT_Q.map(q => `<button type="button" class="chip" data-cq="${esc(q)}">${esc(q.trim())}${q.endsWith(' ') ? '…' : ''}</button>`).join('')}</div>
-      ${field('سبب الشهادة (تكتبه المعلمة)', `<textarea class="inp" id="cReason" rows="3" maxlength="400" placeholder="مثال: لإتقانها حفظ الآيات ١–٢٥ وتسميعها دون خطأ، مع المواظبة على الحضور"></textarea>`)}
+      ${field('سبب الشهادة', `<textarea class="inp" id="cReason" rows="4" maxlength="300" placeholder="اكتبي بأسلوبك سبب منح الشهادة"></textarea>`, 'تكتبه المعلمة بنفسها، ويظهر في الشهادة كما هو.')}
       ${field('التاريخ', `<input class="inp sm" type="date" id="cDate" value="${today()}">`)}
-      <div class="cprev"><canvas id="cPrev" width="800" height="566" aria-label="معاينة الشهادة"></canvas></div>
+      <div class="cprev"><canvas id="cPrev" width="1491" height="1055" aria-label="معاينة الشهادة"></canvas></div>
       <p class="alert" hidden></p>
       <div class="row"><button class="btn pri">حفظ الشهادة وإرسالها</button><button type="button" class="btn" id="cCancel">إلغاء</button></div></form>`);
     const prev = async () => {
-      const cv = await Cert.draw({ student: u.name, title: $('#cTitle').value || 'الإنجاز', reason: $('#cReason').value, date: $('#cDate').value || today(), by: Auth.user.name, no: 'AB-0000-0000' });
-      const p = $('#cPrev'); if (!p) return; p.getContext('2d').drawImage(cv, 0, 0, p.width, p.height);
+      if (!$('#cReason')) return;
+      const cv = await Cert.draw({ student: u.name, reason: $('#cReason').value || 'سبب الشهادة يظهر هنا كما تكتبينه', date: $('#cDate').value || today(), by: Auth.user.name, no: 'AB-0000-0000' });
+      const p = $('#cPrev'); if (!p) return; const g = p.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, p.width, p.height);
     };
     let tm; const later = () => { clearTimeout(tm); tm = setTimeout(prev, 250); };
-    ['#cTitle', '#cReason', '#cDate'].forEach(q => $(q).addEventListener('input', later));
-    $$('[data-cq]').forEach(b => b.onclick = () => { $('#cTitle').value = b.dataset.cq; $('#cTitle').focus(); later(); });
+    ['#cReason', '#cDate'].forEach(q => $(q).addEventListener('input', later));
     $('#cCancel').onclick = done;
     prev();
     $('#cForm').onsubmit = async e => {
       e.preventDefault();
-      const x = await Auth.call('addCert', { userId: u.id, title: $('#cTitle').value, reason: $('#cReason').value, date: $('#cDate').value });
+      const x = await Auth.call('addCert', { userId: u.id, reason: $('#cReason').value, date: $('#cDate').value });
       if (!x.ok) return err($('#cForm'), x.error);
       certSent(x.certificate, u, done);
     };
   }
   function certSent(c, u, done) {
-    $('#modalBody').innerHTML = `<h3>تم حفظ الشهادة ${esc(c.no)}</h3><div class="cprev"><canvas id="cShow" width="800" height="566"></canvas></div>
+    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    $('#modalBody').innerHTML = `<h3>تم حفظ الشهادة ${esc(c.no)}</h3><div class="cprev"><canvas id="cShow" width="1491" height="1055"></canvas></div>
       <div class="row wrap"><button class="btn pri" id="cSh">إرسال على واتساب</button><button class="btn" id="cDl">تحميل الصورة</button><button class="btn" id="cOk">تم</button></div>
-      <p class="mute sm">على الموبايل: «إرسال على واتساب» يفتح المشاركة، اختاري واتساب ثم محادثة الطالبة. على الكمبيوتر: تُحمَّل الصورة ويُفتح واتساب، اختاري محادثة الطالبة ثم أرفقي الصورة.</p>`;
-    Cert.draw(c).then(cv => { const p = $('#cShow'); if (p) p.getContext('2d').drawImage(cv, 0, 0, p.width, p.height); });
-    $('#cSh').onclick = () => Cert.share(c, WA);
+      <p class="cert-msg" id="cMsg" hidden></p>
+      <p class="mute sm">${mobile ? '«إرسال على واتساب» يفتح المشاركة: اختاري واتساب ثم محادثة الطالبة، فتصلها الشهادة صورة.' : 'على الكمبيوتر: «إرسال على واتساب» ينسخ صورة الشهادة ويفتح واتساب. افتحي محادثة الطالبة واضغطي Ctrl+V (لصق) ثم إرسال.'}</p>`;
+    const ready = Cert.png(c);
+    Cert.draw(c).then(cv => { const p = $('#cShow'); if (p) { const g = p.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, p.width, p.height); } });
+    const msg = t => { const m = $('#cMsg'); if (m) { m.innerHTML = t; m.hidden = false; } };
+    $('#cSh').onclick = async () => {
+      const r = await Cert.share(c, WA, ready);
+      if (r === 'copied') msg('✅ تم نسخ صورة الشهادة. في واتساب افتحي محادثة الطالبة، ثم اضغطي <b>Ctrl+V</b> للّصق (أو كليك يمين ثم «لصق»)، وبعدها إرسال.');
+      else if (r === 'download') msg('✅ تم تحميل صورة الشهادة على جهازك. في واتساب افتحي محادثة الطالبة، واضغطي 📎 ← صور، واختاري الصورة من التنزيلات.');
+    };
     $('#cDl').onclick = () => Cert.save(c);
     $('#cOk').onclick = done;
   }
+
+  /* ================= لوحتي (المعلمة) ولوحة الإدارة (المشرفة) ================= */
+  const WEEK = 7 * 864e5;
+  const lastSeen = s => [s.lastLogin, s.activeAt].filter(Boolean).map(t => new Date(t).getTime()).filter(n => !isNaN(n)).sort((a, b) => b - a)[0] || 0;
+  const longDate = () => { try { return new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()); } catch (e) { return dfmt(today()); } };
+  /* نافذة اختيار طالبة (بحث بالاسم) */
+  function pickStudent(students, groups, title, cb) {
+    const gName = id => (groups.find(g => g.id === id) || {}).name || '';
+    UI.modal(`<div class="pick"><h3>${esc(title)}</h3>
+      <input class="inp" id="pkQ" placeholder="ابحثي باسم الطالبة" autocomplete="off">
+      <ul class="pick-l" id="pkL"></ul></div>`);
+    const draw = q => {
+      const L = students.filter(s => !q || s.name.includes(q));
+      $('#pkL').innerHTML = L.length ? L.map(s => `<li><button type="button" class="pick-b" data-pk="${esc(s.id)}"><b>${esc(s.name)}</b><small>${esc(gName(s.groupId))}</small></button></li>`).join('') : '<li class="mute">لا توجد نتائج.</li>';
+      $$('[data-pk]').forEach(b => b.onclick = () => cb(students.find(s => s.id === b.dataset.pk)));
+    };
+    $('#pkQ').addEventListener('input', e => draw(e.target.value.trim())); draw(''); $('#pkQ').focus();
+  }
+  const quick = items => `<div class="qacts">${items.map(([k, i, t]) => `<button type="button" class="qact" data-qa="${k}">${UI.icon(i)}<span>${t}</span></button>`).join('')}</div>`;
+
+  Views.dash = async el => {
+    if (role() === 'student' || !Auth.user) return;
+    el.dataset.tk = Math.random(); busy(el);
+    const r = await Auth.call('dash'); if (!alive(el)) return;
+    if (!r.ok) return failBox(el, r);
+    ctxGroups = r.groups;
+    return role() === 'admin' ? adminDash(el, r) : teacherDash(el, r);
+  };
+
+  function followUps(r) {
+    const now = Date.now();
+    return r.students.map(s => {
+      const seen = lastSeen(s), why = [];
+      if (!seen) why.push('لم تدخل المنصة بعد'); else if (now - seen > WEEK) why.push('آخر نشاط ' + UI.ago(dayOf(new Date(seen).toISOString())));
+      if (s.review) why.push(`${ar(s.review)} آية تحتاج مراجعة`);
+      return { s, why, w: (s.review || 0) + (!seen ? 50 : now - seen > WEEK ? 30 : 0) };
+    }).filter(x => x.why.length).sort((a, b) => b.w - a.w);
+  }
+  const fuHtml = (list, groups) => list.length ? `<ul class="fu">${list.slice(0, 12).map(({ s, why }) => `<li><span><b>${esc(s.name)}</b><small>${esc((groups.find(g => g.id === s.groupId) || {}).name || '')}</small></span><span class="fu-why">${why.map(w => `<i>${esc(w)}</i>`).join('')}</span><button type="button" class="btn sm" data-stu="${esc(s.id)}">التفاصيل</button></li>`).join('')}</ul>${list.length > 12 ? `<p class="mute sm">و${ar(list.length - 12)} طالبة أخرى.</p>` : ''}` : '<p class="mute">كل الطالبات بخير، لا توجد متابعة مطلوبة الآن.</p>';
+
+  function teacherDash(el, r) {
+    const G = r.groups, S = r.students, fu = followUps(r);
+    if (!G.length) { el.innerHTML = `${Auth.bar()}<div class="vh"><h2>لوحتي</h2></div><div class="card empty"><h3>لم تُسند إليكِ حلقة بعد</h3><p>تواصلي مع المشرفة لإضافة حلقتك.</p></div>`; return; }
+    const g0 = (G.find(g => !g.todayAtt) || G[0]).id;
+    el.innerHTML = `${Auth.bar()}<div class="vh"><div><h2>لوحتي</h2><p class="mute">${esc(longDate())}</p></div></div>
+      <div class="card"><h3>إجراءات سريعة</h3>${quick([['att', 'calendar', 'تسجيل الحضور'], ['hw', 'scroll', 'إضافة واجب'], ['rec', 'book', 'سجل التسميع'], ['wa', 'call', 'رسالة واتساب'], ['cert', 'award', 'شهادة جديدة'], ['certs', 'award', 'كل الشهادات']])}</div>
+      <h3 class="sec-h">حلقاتي اليوم</h3>
+      <div class="gcards">${G.map(g => `<div class="card gcard">
+          <div class="gc-h"><h4>${esc(g.name)}</h4><small>${ar(g.count)} طالبة</small></div>
+          <p class="gc-st ${g.todayAtt ? 'ok' : 'wait'}">${g.todayAtt ? '✓ سُجّل حضور اليوم' : 'لم يُسجَّل حضور اليوم بعد'}${g.lastAtt && !g.todayAtt ? ` <small>· آخر حضور ${dfmt(g.lastAtt)}</small>` : ''}</p>
+          <p class="gc-hw"><b>آخر واجب:</b> ${g.lastHw ? esc(g.lastHw.text) + (g.lastHw.due ? ` <small>(التسليم ${dfmt(g.lastHw.due)})</small>` : '') : '<span class="mute">لا يوجد</span>'}</p>
+          <div class="row wrap"><button class="btn sm ${g.todayAtt ? '' : 'pri'}" data-go="${esc(g.id)}" data-tab="at">${g.todayAtt ? 'تعديل الحضور' : 'سجّلي الحضور'}</button><button class="btn sm" data-go="${esc(g.id)}" data-tab="hw">واجب جديد</button><button class="btn sm" data-go="${esc(g.id)}" data-tab="st">فتح الحلقة</button></div></div>`).join('')}</div>
+      <div class="card"><h3>طالبات يحتجن متابعة</h3><p class="mute sm">من لم تدخل منذ أسبوع، ومن عندها آيات تحتاج مراجعة.</p>${fuHtml(fu, G)}</div>`;
+    wireDash(el, r, g0);
+  }
+
+  function adminDash(el, r) {
+    const G = r.groups, S = r.students, staff = r.staff || [], now = Date.now();
+    const recent = S.filter(s => now - lastSeen(s) < WEEK).length, saved = S.reduce((n, s) => n + (s.saved || 0), 0);
+    const noAtt = G.filter(g => !g.lastAtt || now - new Date(g.lastAtt + 'T12:00:00').getTime() > WEEK);
+    const idleT = staff.filter(t => t.active && t.role === 'teacher' && (!t.lastLogin || now - new Date(t.lastLogin).getTime() > WEEK));
+    const idleS = S.filter(s => now - lastSeen(s) > WEEK);
+    const alerts = [
+      noAtt.length ? `<li><b>${ar(noAtt.length)} حلقة لم يُسجَّل فيها حضور آخر ٧ أيام:</b> ${noAtt.map(g => `<a href="#teach" data-go="${esc(g.id)}" data-tab="at">${esc(g.name)}</a> <small>(${esc(g.teacher)})</small>`).join('، ')}</li>` : '',
+      idleT.length ? `<li><b>${ar(idleT.length)} معلمة لم تدخل آخر ٧ أيام:</b> ${idleT.map(t => esc(t.name)).join('، ')}</li>` : '',
+      idleS.length ? `<li><b>${ar(idleS.length)} طالبة لم تدخل آخر ٧ أيام.</b> <button type="button" class="linkbtn" data-adm="st">عرض الطالبات</button></li>` : ''
+    ].filter(Boolean);
+    el.innerHTML = `${Auth.bar()}<div class="vh"><div><h2>لوحة الإدارة</h2><p class="mute">${esc(longDate())}</p></div></div>
+      <div class="tiles4">
+        <div class="tile"><b>${ar(S.length)}</b><span>طالبة نشطة</span></div>
+        <div class="tile"><b>${ar(staff.filter(t => t.role === 'teacher' && t.active).length)}</b><span>معلمة</span></div>
+        <div class="tile"><b>${ar(G.length)}</b><span>حلقة</span></div>
+        <div class="tile"><b>${ar(recent)}</b><span>دخلن آخر ٧ أيام</span></div>
+        <div class="tile"><b>${ar(saved)}</b><span>آية محفوظة (مجموع الطالبات)</span></div></div>
+      <div class="card"><h3>إجراءات سريعة</h3>${quick([['addT', 'users', 'إضافة معلمة'], ['addG', 'grid', 'إضافة حلقة'], ['addS', 'users', 'إضافة طالبة'], ['rep', 'chart', 'تقارير الحلقات'], ['cert', 'award', 'شهادة جديدة'], ['log', 'shield', 'سجل التعديلات']])}</div>
+      <div class="card"><h3>تنبيهات</h3>${alerts.length ? `<ul class="alerts">${alerts.join('')}</ul>` : '<p class="mute">لا توجد تنبيهات. كل الحلقات نشطة.</p>'}</div>
+      <div class="card"><h3>الحلقات اليوم</h3>${G.length ? `<div class="tbl-w"><table class="tbl"><thead><tr><th>الحلقة</th><th>المعلمة</th><th>الطالبات</th><th>حضور اليوم</th><th>آخر حضور</th><th></th></tr></thead><tbody>
+        ${G.map(g => `<tr><td data-l="الحلقة"><b>${esc(g.name)}</b></td><td data-l="المعلمة">${esc(g.teacher)}</td><td data-l="الطالبات">${ar(g.count)}</td><td data-l="حضور اليوم">${g.todayAtt ? '<span class="att att-ok">سُجّل</span>' : '<span class="att att-exc">لم يُسجَّل</span>'}</td><td data-l="آخر حضور">${g.lastAtt ? dfmt(g.lastAtt) : '—'}</td><td><button class="btn sm" data-go="${esc(g.id)}" data-tab="st">فتح</button></td></tr>`).join('')}
+        </tbody></table></div>` : '<p class="mute">لا توجد حلقات بعد. ابدئي بإضافة معلمة، ثم حلقة.</p>'}</div>
+      <div class="card"><h3>طالبات يحتجن متابعة</h3>${fuHtml(followUps(r), G)}</div>`;
+    wireDash(el, r, G[0] && G[0].id);
+  }
+
+  function wireDash(el, r, g0) {
+    const back = () => Views.dash(el);
+    $$('[data-go]', el).forEach(b => b.onclick = e => { e.preventDefault(); App.go('teach', { group: b.dataset.go, tab: b.dataset.tab }); });
+    $$('[data-stu]', el).forEach(b => b.onclick = () => openStudent(b.dataset.stu, back));
+    $$('[data-adm]', el).forEach(b => b.onclick = () => App.go('admin', { tab: b.dataset.adm }));
+    const teacherOf = s => (r.groups.find(g => g.id === s.groupId) || {}).teacher || Auth.user.name;
+    const A = {
+      att: () => App.go('teach', { group: g0, tab: 'at' }),
+      hw: () => App.go('teach', { group: g0, tab: 'hw' }),
+      rec: () => pickStudent(r.students, r.groups, 'سجل التسميع لأي طالبة؟', s => openStudent(s.id, back)),
+      wa: () => pickStudent(r.students, r.groups, 'رسالة واتساب لأي طالبة؟', async s => {
+        $('#modalBody').innerHTML = '<p class="loading">جارٍ التحميل…</p>';
+        const x = await Auth.call('report', { userId: s.id, from: today(), to: today() });
+        if (!x.ok) { $('#modalBody').innerHTML = `<p class="alert">${esc(x.error)}</p>`; return; }
+        waCompose(x.report, teacherOf(s), UI.closeModal);
+      }),
+      cert: () => pickStudent(r.students, r.groups, 'شهادة جديدة لأي طالبة؟', s => certForm(s, UI.closeModal)),
+      addT: () => App.go('admin', { tab: 'tc' }), addG: () => App.go('admin', { tab: 'gr' }), addS: () => App.go('admin', { tab: 'st' }),
+      rep: () => App.go('reports'), log: () => App.go('admin', { tab: 'lg' }), certs: () => App.go('certs')
+    };
+    $$('[data-qa]', el).forEach(b => b.onclick = () => A[b.dataset.qa] && A[b.dataset.qa]());
+  }
+
+  /* ================= الشهادات (المعلمة والمشرفة) ================= */
+  let certG = '';
+  Views.certs = async el => {
+    if (role() === 'student' || !Auth.user) { el.innerHTML = '<p class="alert">هذه الصفحة للمعلمات والمشرفات.</p>'; return; }
+    el.dataset.tk = Math.random(); busy(el);
+    const [r, d] = await Promise.all([Auth.call('certs'), Auth.call('dash')]); if (!alive(el)) return;
+    if (!r.ok || !d.ok) return failBox(el, r.ok ? d : r);
+    const back = () => Views.certs(el), G = d.groups;
+    const L = r.certificates.filter(c => !certG || c.groupId === certG);
+    el.innerHTML = `${Auth.bar()}<div class="vh"><div><h2>الشهادات</h2><p class="mute">كل الشهادات التي مُنحت لطالبات ${role() === 'admin' ? 'المنصة' : 'حلقاتك'}.</p></div><button class="btn pri" id="newCert">شهادة جديدة</button></div>
+      ${G.length > 1 ? `<div class="gpick">${field('الحلقة', `<select class="inp" id="cgSel"><option value="">كل الحلقات</option>${G.map(g => `<option value="${esc(g.id)}" ${g.id === certG ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`)}</div>` : ''}
+      <div class="card">${L.length ? `<ul class="certs">${L.map((c, i) => `<li><b>${esc(c.title || c.reason)}</b><small>${esc(c.student)} · ${dfmt(c.date)} · ${esc(c.by)} · <span dir="ltr">${esc(c.no)}</span></small><span class="row"><button class="btn sm pri" data-cs="${i}">عرض وإرسال</button><button type="button" class="linkbtn danger" data-cdel="${esc(c.id)}">حذف</button></span></li>`).join('')}</ul>` : '<p class="mute">لا توجد شهادات بعد. اضغطي «شهادة جديدة» لمنح أول شهادة.</p>'}</div>`;
+    if ($('#cgSel', el)) $('#cgSel', el).onchange = e => { certG = e.target.value; back(); };
+    $('#newCert', el).onclick = () => pickStudent(d.students, G, 'شهادة جديدة لأي طالبة؟', s => certForm(s, () => { UI.closeModal(); back(); }));
+    $$('[data-cs]', el).forEach(b => b.onclick = () => { const c = L[+b.dataset.cs]; UI.modal('<h3>الشهادة</h3>'); certSent(c, { id: c.userId, name: c.student }, UI.closeModal); });
+    $$('[data-cdel]', el).forEach(b => b.onclick = async () => {
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'تأكيد الحذف'; return; }
+      const x = await Auth.call('deleteCert', { id: b.dataset.cdel }); if (x.ok) back(); else App.toast(x.error);
+    });
+  };
+
+  /* ================= تقارير الحلقات (المشرفة) ================= */
+  Views.reports = async el => {
+    if (role() !== 'admin') { el.innerHTML = '<p class="alert">هذه الصفحة للمشرفات فقط.</p>'; return; }
+    el.dataset.tk = Math.random();
+    const [f0, t0] = lastMonth();
+    el.innerHTML = `${Auth.bar()}<div class="vh"><div><h2>تقارير الحلقات</h2><p class="mute">ملخص كل الحلقات في الفترة التي تختارينها، من السجلات الفعلية فقط.</p></div></div>
+      <div class="card">${rangeBar('rngA', f0, t0)}<div id="aRep"><p class="loading">جارٍ التحميل…</p></div></div>`;
+    const go = async (f, t) => {
+      const box = $('#aRep', el); box.innerHTML = '<p class="loading">جارٍ التحميل…</p>';
+      const x = await Auth.call('allReport', { from: f, to: t }); if (!alive(el) || !$('#aRep', el)) return;
+      if (!x.ok) { box.innerHTML = `<p class="alert">${esc(x.error)}</p>`; return; }
+      const G = x.groups, st = G.reduce((n, g) => n + g.students, 0), nv = G.reduce((n, g) => n + g.newVerses, 0), ad = G.reduce((n, g) => n + g.attDays, 0), ap = G.reduce((n, g) => n + (g.attPct == null ? 0 : g.attPct * g.attDays / 100), 0);
+      box.innerHTML = `<div class="kpis"><span><b>${ar(G.length)}</b>حلقة</span><span><b>${ar(st)}</b>طالبة</span><span><b>${ar(nv)}</b>آية حفظ جديد</span><span><b>${ad ? ar(Math.round(ap / ad * 100)) + '٪' : '—'}</b>نسبة الحضور</span></div>
+        ${G.length ? `<div class="tbl-w"><table class="tbl"><thead><tr><th>الحلقة</th><th>المعلمة</th><th>الطالبات</th><th>حفظ جديد</th><th>مراجعة</th><th>الاختبارات</th><th>الحضور</th><th></th></tr></thead><tbody>
+        ${G.map(g => `<tr><td data-l="الحلقة"><b>${esc(g.name)}</b></td><td data-l="المعلمة">${esc(g.teacher)}</td><td data-l="الطالبات">${ar(g.students)}</td><td data-l="حفظ جديد">${ar(g.newVerses)} آية</td><td data-l="مراجعة">${ar(g.reviewVerses)} آية</td><td data-l="الاختبارات">${ar(g.quizzes)}</td><td data-l="الحضور">${g.attPct == null ? '—' : ar(g.attPct) + '٪'}</td><td><button class="btn sm" data-go="${esc(g.id)}">تقرير الحلقة</button></td></tr>`).join('')}
+        </tbody></table></div>` : '<p class="mute">لا توجد حلقات.</p>'}`;
+      $$('[data-go]', box).forEach(b => b.onclick = () => App.go('teach', { group: b.dataset.go, tab: 'rp' }));
+    };
+    wireRange($('#rngA', el), go); go(f0, t0);
+  };
 
   /* ================= حلقتي (الطالبة) ================= */
   Views.halaqa = async el => {
@@ -187,14 +339,14 @@
       <div class="card"><h3>حضوري</h3>${attLine(r.attendance)}${r.attendance.length ? `<ul class="att-list">${r.attendance.slice().sort((a, b) => b.date < a.date ? -1 : 1).slice(0, 12).map(a => `<li><span>${dfmt(a.date)}</span><span class="att att-${STC[a.status]}">${esc(a.status)}</span></li>`).join('')}</ul>` : ''}</div>
       <div class="card"><h3>إنجازي</h3>${progressHtml(s)}<p class="mute sm">يُحفظ تقدمك في حسابك تلقائيًا، وتراه معلمتك.</p></div>
       <div class="card"><h3>تقاريري</h3>${rangeBar('rngMe', ...lastMonth())}<div id="myRep"><p class="loading">جارٍ التحميل…</p></div></div>
-      <div class="card"><h3>شهاداتي</h3>${(r.certificates || []).length ? `<ul class="certs">${r.certificates.map((c, i) => `<li><b>${esc(c.title)}</b><small>${dfmt(c.date)} · ${esc(c.by)} · <span dir="ltr">${esc(c.no)}</span></small><span class="row"><button class="btn sm" data-cv="${i}">عرض</button><button class="btn sm" data-cd="${i}">تحميل الصورة</button></span></li>`).join('')}</ul>` : '<p class="mute">لا توجد شهادات بعد. بالتوفيق!</p>'}</div>`;
+      <div class="card"><h3>شهاداتي</h3>${(r.certificates || []).length ? `<ul class="certs">${r.certificates.map((c, i) => `<li><b>${esc(c.title || c.reason)}</b><small>${dfmt(c.date)} · ${esc(c.by)} · <span dir="ltr">${esc(c.no)}</span></small><span class="row"><button class="btn sm" data-cv="${i}">عرض</button><button class="btn sm" data-cd="${i}">تحميل الصورة</button></span></li>`).join('')}</ul>` : '<p class="mute">لا توجد شهادات بعد. بالتوفيق!</p>'}</div>`;
     const go = async (f, t) => {
       const box = $('#myRep', el); if (!box) return; box.innerHTML = '<p class="loading">جارٍ التحميل…</p>';
       const x = await Auth.call('myReport', { from: f, to: t }); if (!$('#myRep', el)) return;
       box.innerHTML = x.ok ? reportHtml(x.report) : `<p class="alert">${esc(x.error)}</p>`;
     };
     wireRange($('#rngMe', el), go); go(...lastMonth());
-    $$('[data-cv]', el).forEach(b => b.onclick = async () => { const c = r.certificates[+b.dataset.cv]; UI.modal('<div class="cprev"><canvas id="cMine" width="800" height="566"></canvas></div><div class="row"><button class="btn pri" id="cMd">تحميل الصورة</button></div>'); const cv = await Cert.draw(c); $('#cMine').getContext('2d').drawImage(cv, 0, 0, 800, 566); $('#cMd').onclick = () => Cert.save(c); });
+    $$('[data-cv]', el).forEach(b => b.onclick = async () => { const c = r.certificates[+b.dataset.cv]; UI.modal('<div class="cprev"><canvas id="cMine" width="1491" height="1055"></canvas></div><div class="row"><button class="btn pri" id="cMd">تحميل الصورة</button></div>'); const cv = await Cert.draw(c); $('#cMine').getContext('2d').drawImage(cv, 0, 0, 1491, 1055); $('#cMd').onclick = () => Cert.save(c); });
     $$('[data-cd]', el).forEach(b => b.onclick = () => Cert.save(r.certificates[+b.dataset.cd]));
   };
 
@@ -227,7 +379,7 @@
       ${r.records.length ? `<ul class="plain recs">${r.records.map(x => `<li><span class="chip">${KIND[x.kind]}</span> الآيات ${ar(x.from)}–${ar(x.to)} <small class="mute">${dfmt(x.date)}${x.note ? ' · ' + esc(x.note) : ''}</small> <button type="button" class="linkbtn danger" data-delrec="${esc(x.id)}">حذف</button></li>`).join('')}</ul>` : '<p class="mute sm">لا يوجد تسجيل بعد. سجّلي هنا ما سمّعته الطالبة معكِ، وما حفظته قبل المنصة.</p>'}
       <h4>التقارير والشهادات</h4>
       <div class="row wrap"><button class="btn pri sm" id="sRep">تقرير الطالبة</button><button class="btn sm" id="sCert">شهادة جديدة</button></div>
-      ${r.certificates.length ? `<ul class="certs">${r.certificates.map((c, i) => `<li><b>${esc(c.title)}</b><small>${dfmt(c.date)} · ${esc(c.by)} · <span dir="ltr">${esc(c.no)}</span></small><span class="row"><button class="btn sm" data-csend="${i}">إرسال</button><button type="button" class="linkbtn danger" data-cdel="${esc(c.id)}">حذف</button></span></li>`).join('')}</ul>` : ''}
+      ${r.certificates.length ? `<ul class="certs">${r.certificates.map((c, i) => `<li><b>${esc(c.title || c.reason)}</b><small>${dfmt(c.date)} · ${esc(c.by)} · <span dir="ltr">${esc(c.no)}</span></small><span class="row"><button class="btn sm" data-csend="${i}">إرسال</button><button type="button" class="linkbtn danger" data-cdel="${esc(c.id)}">حذف</button></span></li>`).join('')}</ul>` : ''}
       <h4>الحساب</h4>
       <div class="row wrap"><button class="btn sm" id="sEdit">تعديل البيانات</button><button class="btn sm" id="sPw">كلمة مرور جديدة</button>
         ${ctxGroups.length > 1 ? '<button class="btn sm" id="sMove">نقل لحلقة أخرى</button>' : ''}
@@ -373,6 +525,7 @@
     ctxGroups = r.groups;
     const gs = r.groups.filter(g => g.active);
     if (params && params.group) curG = params.group;
+    if (params && params.tab) curTab = params.tab;
     if (!gs.some(g => g.id === curG)) curG = gs[0] && gs[0].id;
     const title = role() === 'admin' ? 'الحلقات' : 'حلقاتي';
     if (!gs.length) {
@@ -479,7 +632,8 @@
 
   /* ================= الإدارة (المشرفة) ================= */
   let admTab = 'ov';
-  Views.admin = async el => {
+  Views.admin = async (el, params) => {
+    if (params && params.tab) admTab = params.tab;
     if (role() !== 'admin') { el.innerHTML = '<p class="alert">هذه الصفحة للمشرفات فقط.</p>'; return; }
     el.dataset.tk = Math.random(); busy(el);
     const [u, g] = await Promise.all([Auth.call('users'), Auth.call('groups')]); if (!alive(el)) return;

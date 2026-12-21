@@ -77,8 +77,8 @@
   window.Views = window.Views || {};
 
   /* أسماء الأقسام لمسار «أنتِ هنا» */
-  const NAMES = { home: 'الرئيسية', rubs: 'أرباع السورة', hifz: 'الحفظ', ikhfa: 'إخفاء الكلمات', tathbeet: 'التثبيت والتربيط', map: 'الخريطة الذهنية', tafsir: 'التفسير', quiz: 'الاختبارات', review: 'المراجعة والتقدم', halaqa: 'حلقتي', teach: 'الحلقات', admin: 'الإدارة' };
-  const ACC = ['halaqa', 'teach', 'admin'];
+  const NAMES = { home: 'الرئيسية', rubs: 'أرباع السورة', hifz: 'الحفظ', ikhfa: 'إخفاء الكلمات', tathbeet: 'التثبيت والتربيط', map: 'الخريطة الذهنية', tafsir: 'التفسير', quiz: 'الاختبارات', review: 'المراجعة والتقدم', halaqa: 'حلقتي', teach: 'الحلقات', admin: 'الإدارة', certs: 'الشهادات', reports: 'تقارير الحلقات' };
+  const ACC = ['halaqa', 'teach', 'admin', 'certs', 'reports'];
   App.NAMES = NAMES;
   let crumbExtra = '';
   /* يضيف القسم تفصيلًا للمسار، مثل «صفحة ٦» */
@@ -102,7 +102,8 @@
     $$('[data-nav=tathbeet],[data-nav=map],#tabs [data-v=tathbeet],#tabs [data-v=map]').forEach(a => { a.classList.toggle('nc', !R.hasContent); if (R.hasContent) a.removeAttribute('aria-disabled'); else a.setAttribute('aria-disabled', 'true'); });
     $('#ringTxt').textContent = ar(r.pct) + '٪';
     $('#pill').title = r.started ? `${ar(r.done)} من ${ar(r.total)} آية محفوظة بالاختبار · ${ar(r.master)} متقنة` : 'لم تبدئي هذا الربع بعد';
-    const parts = [['#home', 'الرئيسية']];
+    const role = window.Auth && Auth.user ? Auth.user.role : 'student';
+    const parts = [['#home', { teacher: 'لوحتي', admin: 'لوحة الإدارة' }[role] || 'الرئيسية']];
     if (view === 'rubs') parts.push([null, NAMES.rubs]);
     else if (ACC.includes(view)) parts.push([null, view === 'teach' && Auth.user && Auth.user.role === 'teacher' ? 'حلقاتي' : NAMES[view]]);
     else if (view !== 'home') { parts.push(['#rubs', 'الربع ' + R.ord]); parts.push([crumbExtra ? '#' + view : null, NAMES[view]]); if (crumbExtra) parts.push([null, crumbExtra]); }
@@ -124,6 +125,8 @@
     document.body.classList.remove('pagelv');
     Views[fn](el, App.params);
     App.params = {};
+    /* المعلمة والمشرفة: المادة العلمية للاطلاع فقط */
+    if (window.Store && Store.preview && !['home'].concat(ACC).includes(fn)) el.insertAdjacentHTML('afterbegin', '<p class="preview-note">' + UI.icon('eyeoff') + '<span><b>وضع الاطلاع:</b> تتصفحين المادة كما تراها الطالبة، ولا يُحفظ لكِ تقدم أو نتائج.</span></p>');
     header();
     UI.enhance(el);
     App.top();

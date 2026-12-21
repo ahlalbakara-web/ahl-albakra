@@ -6,10 +6,11 @@ window.Store = (() => {
   const blank = () => ({ verses: {}, pages: {}, rubs: {}, mistakes: [], quizzes: [], _t: 0 });
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const hasAny = d => !!d && (Object.keys(d.verses || {}).length > 0 || (d.quizzes || []).length > 0);
-  let data = blank(), user = null, timer = null, dirty = false;
+  let data = blank(), user = null, timer = null, dirty = false, preview = false;
 
   const local = () => { try { localStorage.setItem(user ? KEY + ':' + user : KEY, JSON.stringify(data)); } catch (e) {} };
   function write() {
+    if (preview) return; /* المعلمة والمشرفة: اطلاع فقط، لا يُحفظ تقدم */
     data._t = Date.now(); local();
     if (user) { dirty = true; clearTimeout(timer); timer = setTimeout(push, 5000); }
   }
@@ -50,8 +51,10 @@ window.Store = (() => {
   }
 
   /* تبديل الحساب على هذا الجهاز */
-  async function useUser(id) {
-    clearTimeout(timer); if (dirty && user) await push();
+  async function useUser(id, role) {
+    clearTimeout(timer); if (dirty && user && !preview) await push();
+    preview = !!id && !!role && role !== 'student';
+    if (preview) { user = null; dirty = false; data = blank(); document.dispatchEvent(new Event('store:loaded')); return; }
     user = id || null; dirty = false;
     let mine = user ? read(KEY + ':' + user) : null;
     if (user && !mine) {
@@ -91,6 +94,7 @@ window.Store = (() => {
 
   return {
     get: () => data,
+    get preview() { return preview; },
     useUser, summary,
     verse: n => v(n),
     status,

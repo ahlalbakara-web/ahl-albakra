@@ -35,7 +35,8 @@
     </section>`;
   }
 
-  Views.home = el => {
+  Views.home = (el, params) => {
+    if (window.Auth && Auth.user && Auth.user.role !== 'student' && Views.dash) return Views.dash(el, params);
     const R = App.rub, r = App.rubStatus(), last = App.last();
     const need = App.verses.filter(v => Store.status(v.n) === 'review').length;
     const cont = last && last.rub === R.id && last.view;

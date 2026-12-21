@@ -1,88 +1,83 @@
-/* الشهادة: تُرسم صورة (PNG) بتصميم المنصة، وتُشارك على واتساب.
-   على الموبايل: زر المشاركة يرسل الصورة مباشرة. على الكمبيوتر: تُحمَّل الصورة ويُفتح واتساب على رقم الطالبة. */
+/* الشهادة: تصميم ندى (images/cert-bg.jpg) خلفيةً، وتُكتب فوقه البيانات، فتخرج صورة PNG بدقة 2982×2110 تُرسل على واتساب.
+   على الموبايل: زر المشاركة يرسل الصورة مباشرة لواتساب.
+   على الكمبيوتر: تُنسخ الصورة ويُفتح واتساب، فتلصقها المعلمة في محادثة الطالبة (Ctrl+V). وإن تعذّر النسخ تُحمَّل الصورة. */
 window.Cert = (() => {
-  const W = 1600, H = 1131;
-  const C = { bg: '#F9F5EC', card: '#FFFDF8', deep: '#33502F', nav: '#253A23', gold: '#D7B87A', goldT: '#74571C', ink: '#141B13', mute: '#383E35', mint: '#C8D6C1', rose: '#D9B2B2' };
+  const W = 1491, H = 1055, K = 2;   /* إحداثيات التصميم الأصلي 1491×1055، والصورة بضعف الدقة */
+  const C = { green: '#1E4D17', title: '#174A12', gold: '#B8892E', goldT: '#74571C', rose: '#844545', ink: '#1C2418', mute: '#4A5244' };
   const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
   const dateAr = iso => { const [y, m, d] = iso.split('-').map(Number); return ar(d) + '/' + ar(m) + '/' + ar(y); };
   const hijri = iso => { try { return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso + 'T12:00:00')); } catch (e) { return ''; } };
   const img = src => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
 
   function wrap(ctx, text, maxW) {
-    const words = String(text || '').split(/\s+/).filter(Boolean), lines = []; let line = '';
-    words.forEach(w => { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; });
-    if (line) lines.push(line);
-    return lines;
+    const out = [];
+    String(text || '').split(/\n+/).forEach(par => {
+      const words = par.split(/\s+/).filter(Boolean); let line = '';
+      words.forEach(w => { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; });
+      if (line) out.push(line);
+    });
+    return out;
   }
-  function leaf(ctx, x, y, s, rot) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = C.mint;
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(s * .5, -s * .45, s, 0); ctx.quadraticCurveTo(s * .5, s * .45, 0, 0); ctx.fill();
-    ctx.strokeStyle = '#7A8F6A'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(s * .9, 0); ctx.stroke(); ctx.restore();
-  }
-  function corner(ctx, x, y, sx, sy) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(sx, sy);
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 90); ctx.lineTo(0, 0); ctx.lineTo(90, 0); ctx.stroke();
-    leaf(ctx, 18, 18, 60, Math.PI / 4); leaf(ctx, 18, 18, 44, Math.PI / 4 - .6); leaf(ctx, 18, 18, 44, Math.PI / 4 + .6);
-    ctx.restore();
-  }
+  /* يصغّر الخط حتى يدخل النص في العرض المتاح */
+  const fit = (x, t, wt, fs, min, maxW, fam = 'Cairo') => { x.font = `${wt} ${fs}px ${fam}`; while (x.measureText(t).width > maxW && fs > min) { fs -= 2; x.font = `${wt} ${fs}px ${fam}`; } return fs; };
 
-  /* c = { no, date, title, reason, by, student } */
   async function draw(c) {
-    try { await Promise.all(['700 64px Cairo', '700 40px Cairo', '500 30px Tajawal', '700 30px Tajawal'].map(f => document.fonts.load(f, 'أبجد'))); } catch (e) {}
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const x = cv.getContext('2d'); x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    x.fillStyle = C.bg; x.fillRect(0, 0, W, H);
-    /* إطار مزدوج: أخضر ثم ذهبي */
-    x.fillStyle = C.nav; x.fillRect(28, 28, W - 56, H - 56);
-    x.fillStyle = C.card; x.fillRect(46, 46, W - 92, H - 92);
-    x.strokeStyle = C.gold; x.lineWidth = 3; x.strokeRect(64, 64, W - 128, H - 128);
-    corner(x, 84, 84, 1, 1); corner(x, W - 84, 84, -1, 1); corner(x, 84, H - 84, 1, -1); corner(x, W - 84, H - 84, -1, -1);
-    /* الشعار */
-    const logo = await img('images/logo.jpg');
-    if (logo) {
-      x.save(); x.beginPath(); x.arc(W / 2, 175, 82, 0, Math.PI * 2); x.closePath(); x.fillStyle = '#fff'; x.fill(); x.clip();
-      const s = Math.max(164 / logo.width, 164 / logo.height); x.drawImage(logo, W / 2 - logo.width * s / 2, 175 - logo.height * s / 2, logo.width * s, logo.height * s); x.restore();
-      x.strokeStyle = C.gold; x.lineWidth = 5; x.beginPath(); x.arc(W / 2, 175, 84, 0, Math.PI * 2); x.stroke();
-    }
-    x.fillStyle = C.goldT; x.font = '700 30px Tajawal'; x.fillText('أكاديمية رحلة أهل البقرة', W / 2, 300);
-    x.fillStyle = C.deep; x.font = '700 84px Cairo'; x.fillText('شهادة تقدير', W / 2, 400);
-    x.strokeStyle = C.gold; x.lineWidth = 3; x.beginPath(); x.moveTo(W / 2 - 170, 430); x.lineTo(W / 2 + 170, 430); x.stroke();
-    x.fillStyle = C.mute; x.font = '500 34px Tajawal'; x.fillText('تتشرّف الأكاديمية بأن تمنح الطالبة', W / 2, 495);
-    x.fillStyle = C.nav; x.font = '700 72px Cairo'; x.fillText(c.student || '', W / 2, 590);
-    x.fillStyle = C.deep; x.font = '700 44px Cairo';
-    let y = 670; wrap(x, c.title, W - 360).slice(0, 2).forEach(l => { x.fillText(l, W / 2, y); y += 60; });
-    x.fillStyle = C.ink; x.font = '500 32px Tajawal';
-    y += 4; wrap(x, c.reason, W - 420).slice(0, 3).forEach(l => { x.fillText(l, W / 2, y); y += 48; });
-    /* الأسفل: التاريخ يمينًا، والمعلمة يسارًا، ورقم الشهادة في المنتصف */
-    const by = H - 175;
-    x.font = '700 28px Tajawal'; x.fillStyle = C.goldT;
-    x.textAlign = 'right'; x.fillText('التاريخ', W - 170, by);
-    x.textAlign = 'left'; x.fillText('المعلمة', 170, by);
-    x.font = '500 30px Tajawal'; x.fillStyle = C.ink;
-    x.textAlign = 'right'; x.fillText(dateAr(c.date), W - 170, by + 46); const hj = hijri(c.date); if (hj) { x.font = '500 24px Tajawal'; x.fillStyle = C.mute; x.fillText(hj, W - 170, by + 84); }
-    x.font = '700 32px Cairo'; x.fillStyle = C.ink; x.textAlign = 'left'; x.fillText(c.by || '', 170, by + 48);
-    x.textAlign = 'center'; x.font = '500 24px Tajawal'; x.fillStyle = C.mute; x.direction = 'ltr'; x.fillText(c.no || '', W / 2, H - 100); x.direction = 'rtl';
-    x.fillText('رقم الشهادة', W / 2, H - 132);
+    try { await Promise.all(['700 40px Cairo', '600 34px Cairo', '500 24px Tajawal', '700 24px Tajawal'].map(f => document.fonts.load(f, 'أبجد'))); } catch (e) {}
+    const cv = document.createElement('canvas'); cv.width = W * K; cv.height = H * K;
+    const x = cv.getContext('2d'); x.scale(K, K); x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+    x.imageSmoothingQuality = 'high';
+    const bg = await img('images/cert-bg.jpg');
+    if (bg) x.drawImage(bg, 0, 0, W, H); else { x.fillStyle = '#FBF5EC'; x.fillRect(0, 0, W, H); }
+    /* السطر التمهيدي (مكتوب هنا لتصحيح «بمنج» إلى «بمنح» في التصميم) */
+    x.fillStyle = C.green; x.font = '700 31px Cairo'; x.fillText('تتشرّف الأكاديمية بمنح هذه الشهادة إلى', W / 2, 393);
+    /* اسم الطالبة داخل الإطار */
+    const name = c.student || '';
+    const nf = fit(x, name, 700, 58, 34, 660);
+    x.fillStyle = C.title; x.fillText(name, W / 2, 482 + nf * .36);
+    /* السبب كما كتبته المعلمة (والعنوان لو كانت شهادة قديمة) */
+    let y0 = 572, room = 3;
+    if (c.title) { fit(x, c.title, 700, 36, 26, 820); x.fillStyle = C.rose; x.fillText(c.title, W / 2, 600); y0 = 630; room = 2; }
+    const maxW = 900; let rf = c.title ? 28 : 34, lines;
+    do { x.font = `600 ${rf}px Cairo`; lines = wrap(x, c.reason, maxW); if (lines.length <= room) break; rf -= 2; } while (rf > 22);
+    lines = lines.slice(0, room); const lh = rf * 1.65;
+    const mid = c.title ? 668 : 655;
+    let y = mid - (lines.length - 1) * lh / 2 + rf * .36;
+    x.fillStyle = C.ink; lines.forEach(l => { x.fillText(l, W / 2, y); y += lh; });
+    /* تحت «المعلمة» و«التاريخ» */
+    const cL = 415, cR = 1078, by = 868;
+    fit(x, c.by || '', 700, 28, 20, 250);
+    x.fillStyle = C.ink; x.fillText(c.by || '', cL, by);
+    x.font = '700 28px Cairo'; x.fillText(dateAr(c.date), cR, by);
+    const hj = hijri(c.date); if (hj) { x.font = '500 21px Tajawal'; x.fillStyle = C.mute; x.fillText(hj, cR, by + 36); }
+    /* رقم الشهادة تحت اسم المعلمة */
+    x.font = '500 19px Tajawal'; x.fillStyle = C.mute; x.fillText('رقم الشهادة', cL, by + 36);
+    x.direction = 'ltr'; x.font = '700 20px Tajawal'; x.fillStyle = C.goldT; x.fillText(c.no || '', cL, by + 62); x.direction = 'rtl';
     return cv;
   }
   const blob = cv => new Promise(r => cv.toBlob(r, 'image/png'));
   const fname = c => `شهادة-${(c.student || '').replace(/\s+/g, '-')}-${c.no}.png`;
+  const png = c => draw(c).then(blob);
 
-  /* مشاركة الصورة: على الموبايل مباشرة لواتساب، وإلا تحميل + فتح المحادثة */
-  async function share(c, waUrl) {
-    const cv = await draw(c), b = await blob(cv), file = new File([b], fname(c), { type: 'image/png' });
-    const text = `مبارك يا ${c.student}! شهادة تقدير من أكاديمية رحلة أهل البقرة: ${c.title}`;
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], text }); return 'shared'; } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+  /* المشاركة. ready = وعد بالصورة جاهزة مسبقًا حتى يبقى الضغط سريعًا */
+  async function share(c, waUrl, ready) {
+    const bp = ready || png(c);
+    const text = `مبارك يا ${c.student}! شهادة تقدير من أكاديمية رحلة أهل البقرة`;
+    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+    if (mobile && navigator.canShare) {
+      const b = await bp, file = new File([b], fname(c), { type: 'image/png' });
+      if (navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text }); return 'shared'; } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; } }
     }
-    download(b, fname(c));
-    if (waUrl) window.open(waUrl + (waUrl.includes('?') ? '&' : '?') + 'text=' + encodeURIComponent(text + '\n(الشهادة مرفقة كصورة)'), '_blank', 'noopener');
-    return 'download';
+    /* كمبيوتر: نسخ الصورة ثم فتح واتساب (رابط واتساب لا يستطيع إرفاق صورة بنفسه) */
+    let copied = null;
+    if (navigator.clipboard && window.ClipboardItem) { try { copied = navigator.clipboard.write([new ClipboardItem({ 'image/png': bp })]).then(() => true, () => false); } catch (e) { copied = null; } }
+    if (waUrl) window.open(waUrl, '_blank', 'noopener');
+    if (copied && await copied) return 'copied';
+    download(await bp, fname(c)); return 'download';
   }
   function download(b, name) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name;
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
-  async function save(c) { const cv = await draw(c); download(await blob(cv), fname(c)); }
-  return { draw, share, save };
+  async function save(c) { download(await png(c), fname(c)); }
+  return { draw, share, save, png };
 })();

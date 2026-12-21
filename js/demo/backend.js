@@ -9,7 +9,7 @@ window.GAS_BACKEND = function (env) {
    الإعداد لمرة واحدة: شغّلي الدالة setup من المحرر (انظري دليل الإعداد).
    ============================================================ */
 
-var VERSION = '1.3';
+var VERSION = '1.5';
 
 /* أوراق الجدول وأعمدتها (الصف الأول عناوين) */
 var SHEETS = {
@@ -439,15 +439,59 @@ var API = {
       students: st.map(function (u) { return studentReport(u, r.from, r.to); }) };
   },
 
+  /* ----- لوحة المعلمة والمشرفة: ملخص من السجلات الفعلية فقط ----- */
+  dash: function (me) {
+    need(me.role !== 'student');
+    var users = rows('Users'), td = day(new Date());
+    var prog = {}; rows('Progress').forEach(function (p) { prog[p.userId] = p; });
+    var att = rows('Attendance'), hwk = rows('Homework');
+    var gs = myGroups(me).filter(function (g) { return bool(g.active); });
+    var ids = {}; gs.forEach(function (g) { ids[g.id] = 1; });
+    var groups = gs.map(function (g) {
+      var t = users.filter(function (u) { return u.id === g.teacherId; })[0], last = '';
+      att.forEach(function (a) { if (a.groupId === g.id) { var d = day(a.date); if (d > last) last = d; } });
+      var h = hwk.filter(function (x) { return x.groupId === g.id; }).map(hw);
+      return { id: g.id, name: g.name, teacher: t ? t.name : '', count: users.filter(function (u) { return u.role === 'student' && u.groupId === g.id && bool(u.active); }).length,
+        lastAtt: last, todayAtt: last === td, lastHw: h.length ? h[h.length - 1] : null };
+    });
+    var students = users.filter(function (u) { return u.role === 'student' && bool(u.active) && ids[u.groupId]; }).map(function (u) {
+      var p = prog[u.id], sm = p && p.summary ? JSON.parse(p.summary) : null;
+      return { id: u.id, name: u.name, groupId: u.groupId, phone: u.phone ? String(u.phone).replace(/^'/, '') : '', lastLogin: u.lastLogin, activeAt: p ? p.updatedAt : '', saved: sm ? sm.saved : 0, review: sm ? sm.review : 0 };
+    });
+    var out = { ok: true, today: td, groups: groups, students: students };
+    if (isAdmin(me)) out.staff = users.filter(function (u) { return u.role !== 'student'; }).map(function (u) { return { id: u.id, name: u.name, role: u.role, active: bool(u.active), lastLogin: u.lastLogin }; });
+    return out;
+  },
+  /* كل الشهادات التي تراها المعلمة (طالبات حلقاتها) أو المشرفة (الكل) */
+  certs: function (me) {
+    need(me.role !== 'student');
+    var users = rows('Users'), byId = {}; users.forEach(function (u) { byId[u.id] = u; });
+    var list = rows('Certificates').filter(function (c) { return canUser(me, byId[c.userId]); }).map(function (c) { var o = cert(c), u = byId[c.userId]; o.userId = c.userId; o.groupId = u ? u.groupId : ''; return o; }).reverse();
+    return { ok: true, certificates: list, groups: myGroups(me).map(function (g) { return { id: g.id, name: g.name }; }) };
+  },
+  /* تقرير كل الحلقات للمشرفة في فترة */
+  allReport: function (me, r) {
+    need(isAdmin(me)); var R = rng(r);
+    var users = rows('Users');
+    return { ok: true, from: R.from, to: R.to, groups: rows('Groups').filter(function (g) { return bool(g.active); }).map(function (g) {
+      var t = users.filter(function (u) { return u.id === g.teacherId; })[0];
+      var S = users.filter(function (u) { return u.role === 'student' && u.groupId === g.id && bool(u.active); }).map(function (u) { return studentReport(u, R.from, R.to); });
+      var ad = 0, ap = 0; S.forEach(function (x) { ad += x.attendance.days; ap += x.attendance.counts['حاضرة'] + x.attendance.counts['متأخرة']; });
+      return { id: g.id, name: g.name, teacher: t ? t.name : '', students: S.length,
+        newVerses: S.reduce(function (n, x) { return n + x.newVerses; }, 0), reviewVerses: S.reduce(function (n, x) { return n + x.reviewVerses; }, 0),
+        quizzes: S.reduce(function (n, x) { return n + x.quizzes.count; }, 0), attDays: ad, attPct: ad ? Math.round(ap / ad * 100) : null };
+    }) };
+  },
+
   /* ----- الشهادات: تمنحها المعلمة أو المشرفة ----- */
   addCert: function (me, r) {
     var u = rows('Users').filter(function (x) { return x.id === r.userId; })[0]; need(canUser(me, u));
     var title = txt(r.title, 120), reason = txt(r.reason, 400);
-    need(title, 'اكتبي الإنجاز (مثال: إتمام حفظ الربع الأول).');
+    need(reason || title, 'اكتبي سبب الشهادة.');
     var date = String(r.date || '').slice(0, 10); need(/^\d{4}-\d{2}-\d{2}$/.test(date), 'اختاري التاريخ.');
     var y = date.slice(0, 4), n = rows('Certificates').filter(function (c) { return String(c.no).indexOf('AB-' + y + '-') === 0; }).length + 1;
     var c = { id: uid('c'), no: 'AB-' + y + '-' + ('000' + n).slice(-4), userId: u.id, date: "'" + date, title: title, reason: reason, by: me.id, at: now() };
-    add('Certificates', c); log(me, 'منح شهادة', u.name, c.no + ' · ' + title);
+    add('Certificates', c); log(me, 'منح شهادة', u.name, c.no + ' · ' + (title || reason).slice(0, 80));
     c.date = date;
     return { ok: true, certificate: cert(c) };
   },

@@ -32,6 +32,7 @@ window.Auth = (() => {
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = (q, r = document) => r.querySelector(q);
+  const $$ = (q, r = document) => [...r.querySelectorAll(q)];
 
   /* ---------- شاشة الدخول ---------- */
   let gateEl = null;
@@ -130,7 +131,7 @@ window.Auth = (() => {
     if (gateEl) { gateEl.remove(); gateEl = null; }
     document.body.dataset.role = user.role;
     nav();
-    Store.useUser(user.id);
+    Store.useUser(user.id, user.role);
     if (!entered) { entered = true; waiting.splice(0).forEach(f => f()); }
     if (window.App && App.go) App.go('home');
   }
@@ -144,22 +145,33 @@ window.Auth = (() => {
     gate(forced ? msg : '');
   }
 
-  /* روابط الحساب في القائمة حسب الدور */
-  const HOME = { student: ['halaqa', 'حلقتي', 'users'], teacher: ['teach', 'حلقاتي', 'users'], admin: ['admin', 'الإدارة', 'shield'] };
+  /* القائمة حسب الحساب:
+     الطالبة: الرئيسية + التعلم + قيّمي نفسك + حلقتي.
+     المعلمة: لوحتي + حلقاتي + الشهادات، والمادة العلمية للاطلاع فقط.
+     المشرفة: لوحة الإدارة + الإدارة + الحلقات + التقارير + الشهادات، والمادة العلمية للاطلاع فقط. */
+  const HOME_T = { student: 'الرئيسية', teacher: 'لوحتي', admin: 'لوحة الإدارة' };
+  const LINKS = {
+    student: [['halaqa', 'حلقتي', 'users']],
+    teacher: [['teach', 'حلقاتي', 'users'], ['certs', 'الشهادات', 'award']],
+    admin: [['admin', 'الإدارة', 'shield'], ['teach', 'الحلقات', 'users'], ['reports', 'التقارير', 'chart'], ['certs', 'الشهادات', 'award']]
+  };
   function nav() {
     document.querySelectorAll('.acc-nav').forEach(n => n.remove());
+    const sn = $('.side-nav'), role = user ? user.role : 'student', staff = !!user && role !== 'student';
+    document.body.classList.toggle('staff', staff);
+    const home = $('[data-nav=home] span:last-child', sn); if (home) home.textContent = HOME_T[role] || 'الرئيسية';
+    const hs = $$('.side-h.learn-h', sn);
+    if (hs[0]) hs[0].textContent = staff ? '' : 'تعلّمي';
+    if (hs[1]) hs[1].textContent = staff ? '' : 'قيّمي نفسك';
     if (!user) return;
-    const sn = $('.side-nav'), soon = $('.soon-h', sn);
+    if (staff) $('[data-nav=rubs]', sn).insertAdjacentHTML('beforebegin', '<p class="side-h d-only acc-nav">المادة العلمية (للاطلاع)</p>');
     const ic = k => window.UI ? UI.icon(k) : '';
-    const links = [];
-    if (user.role === 'student') links.push(['halaqa', 'حلقتي', 'users']);
-    if (user.role === 'teacher') links.push(['teach', 'حلقاتي', 'users']);
-    if (user.role === 'admin') links.push(['admin', 'الإدارة', 'shield'], ['teach', 'الحلقات', 'users']);
-    const h = HOME[user.role];
-    const html = `<p class="side-h d-only acc-nav">حسابي</p>` +
+    const links = LINKS[role] || [];
+    const html = `<p class="side-h d-only acc-nav">${staff ? 'عملي' : 'حسابي'}</p>` +
       links.map(([v, t, i]) => `<a href="#${v}" data-nav="${v}" class="d-only acc-nav"><span class="ic">${ic(i)}</span><span>${t}</span></a>`).join('') +
-      `<a href="#${h[0]}" data-nav="${links.map(l => l[0]).join(' ')}" class="m-only acc-nav"><span class="ic">${ic('users')}</span><span>حسابي</span></a>`;
-    soon.insertAdjacentHTML('beforebegin', html);
+      `<a href="#${links[0][0]}" data-nav="${links.map(l => l[0]).join(' ')}" class="m-only acc-nav"><span class="ic">${ic(staff ? links[0][2] : 'users')}</span><span>${staff ? links[0][1] : 'حسابي'}</span></a>`;
+    const anchor = staff ? $('[data-nav=home]', sn) : $('.fbside', sn);
+    anchor.insertAdjacentHTML(staff ? 'afterend' : 'beforebegin', html);
     /* اسم المستخدمة ودورها تحت اسم المنصة مباشرة، وتحته تسجيل الخروج */
     $('.side .brand').insertAdjacentHTML('afterend', `<div class="me-box d-only acc-nav"><b>${esc(user.name)}</b><small>${ROLE[user.role] || ''}</small>
         <button type="button" class="me-out" data-acc="out">تسجيل الخروج</button>
@@ -200,7 +212,7 @@ window.Auth = (() => {
     if (token && user) {
       enter();
       /* تحديث بيانات الحساب في الخلفية (لو أُوقف الحساب أو تغيّر الدور) */
-      call('me').then(r => { if (r.ok) { const role = user && user.role; user = r.user; set(UK, JSON.stringify(user)); if (role !== user.role) { document.body.dataset.role = user.role; nav(); } call('touch'); } });
+      call('me').then(r => { if (r.ok) { const role = user && user.role; user = r.user; set(UK, JSON.stringify(user)); if (role !== user.role) { document.body.dataset.role = user.role; nav(); Store.useUser(user.id, user.role); if (window.App) App.go('home'); } call('touch'); } });
     } else gate();
   }
 

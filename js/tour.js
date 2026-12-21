@@ -142,7 +142,7 @@ window.Tour = (() => {
   }
   function auto() {
     let seen = false; try { seen = !!localStorage.getItem(KEY); } catch (e) {}
-    if (!seen && (document.body.dataset.view || 'home') === 'home') setTimeout(start, 400);
+    if (!seen && !document.body.classList.contains('staff') && (document.body.dataset.view || 'home') === 'home') setTimeout(start, 400);
   }
   return { start, auto, steps: STEPS.length };
 })();
