@@ -121,7 +121,7 @@
     document.body.dataset.view = fn;
     UI.stop();
     const el = $('#view');
-    el.innerHTML = '';
+    el.innerHTML = ''; delete el.dataset.tk; /* أي تحميل قديم لم يكتمل لا يكتب فوق الصفحة الجديدة */
     document.body.classList.remove('pagelv');
     Views[fn](el, App.params);
     App.params = {};

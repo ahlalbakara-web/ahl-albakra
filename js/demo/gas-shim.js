@@ -16,7 +16,10 @@ window.DemoBackend = (() => {
       setFrozenRows() {},
       getLastRow() { return d().length; },
       getDataRange() { return { getValues: () => d().map(r => r.slice()) }; },
-      getRange(r, c, nr, nc) { nr = nr || 1; nc = nc || 1; return { setValue(x) { d()[r - 1][c - 1] = cell(x); save(); }, setValues(v) { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) d()[r - 1 + i][c - 1 + j] = cell(v[i][j]); save(); } }; },
+      getRange(r, c, nr, nc) { nr = nr || 1; nc = nc || 1; return {
+        getValues: () => d().slice(r - 1, r - 1 + nr).map(row => Array.from({ length: nc }, (_, j) => row[c - 1 + j] === undefined ? '' : row[c - 1 + j])),
+        createTextFinder(t) { const f = { matchEntireCell: () => f, findNext: () => { for (let i = r - 1; i < Math.min(d().length, r - 1 + nr); i++) for (let j = c - 1; j < c - 1 + nc; j++) if (String(d()[i][j]) === String(t)) return { getRow: () => i + 1 }; return null; } }; return f; },
+        setValue(x) { d()[r - 1][c - 1] = cell(x); save(); }, setValues(v) { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) d()[r - 1 + i][c - 1 + j] = cell(v[i][j]); save(); } }; },
       deleteRow(r) { d().splice(r - 1, 1); save(); }
     };
   }

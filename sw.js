@@ -1,7 +1,7 @@
 /* عامل الخدمة: يجعل المنصة تعمل كتطبيق، والصفحات التي فُتحت من قبل تعمل دون إنترنت.
-   الاستراتيجية: الشبكة أولًا (فتظهر أي تحديثات فورًا)، والنسخة المحفوظة عند انقطاع الإنترنت.
+   الاستراتيجية: الشبكة أولًا (فتظهر أي تحديثات فورًا)، والنسخة المحفوظة عند انقطاع الإنترنت أو بطئه الشديد.
    صور المصحف: من النسخة المحفوظة أولًا لأنها لا تتغير. عند أي تحديث كبير غيّري رقم الإصدار. */
-const V = 'ahl-albaqarah-v9';
+const V = 'ahl-albaqarah-v11';
 const PAGES = 'ahl-albaqarah-pages'; /* صور المصحف لا تتغير: مخزن مستقل لا يُمسح مع التحديثات */
 const SHELL = ['./', './index.html', './css/style.css', './manifest.webmanifest', './images/logo.jpg', './images/rub-end.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -15,6 +15,11 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.match(r).then(m => m || fetch(r).then(res => { if (res.ok) { const c = res.clone(); caches.open(PAGES).then(x => x.put(r, c)); } return res; })));
     return;
   }
-  e.respondWith(fetch(r).then(res => { if (res.ok) { const c = res.clone(); caches.open(V).then(x => x.put(r, c)); } return res; })
-    .catch(() => caches.match(r).then(m => m || (r.mode === 'navigate' ? caches.match('./index.html') : Response.error()))));
+  /* الشبكة أولًا، لكن إن تأخرت أكثر من ٢٫٥ ثانية (إنترنت ضعيف) نعرض النسخة المحفوظة فورًا، والشبكة تحدّثها في الخلفية */
+  const net = fetch(r).then(res => { if (res.ok) { const c = res.clone(); caches.open(V).then(x => x.put(r, c)); } return res; });
+  const saved = () => caches.match(r).then(m => m || (r.mode === 'navigate' ? caches.match('./index.html') : undefined));
+  const slow = new Promise(ok => setTimeout(ok, 2500)).then(saved);
+  e.respondWith(Promise.race([net.catch(() => null), slow]).then(x => x || saved()).then(x => x || net)
+    .catch(() => saved().then(m => m || Response.error())));
+  e.waitUntil(net.catch(() => {}));
 });

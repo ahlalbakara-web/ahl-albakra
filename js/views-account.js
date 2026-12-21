@@ -36,9 +36,11 @@
   const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const lastMonth = () => { const d = new Date(); return [ymd(new Date(d.getFullYear(), d.getMonth() - 1, 1)), ymd(new Date(d.getFullYear(), d.getMonth(), 0))]; };
   const thisMonth = () => { const d = new Date(); return [ymd(new Date(d.getFullYear(), d.getMonth(), 1)), today()]; };
-  /* واتساب يُفتح والرسالة جاهزة، والمعلمة تختار محادثة الطالبة بنفسها (بدون رقم ولا كود دولة) */
+  /* واتساب يُفتح والرسالة جاهزة، والمعلمة تختار محادثة الطالبة بنفسها (بدون رقم ولا كود دولة).
+     الرسالة عبر api.whatsapp.com/send لأن تحويلة wa.me تُفسد الإيموجي على الكمبيوتر فتظهر علامات استفهام. */
   const WA = 'https://wa.me/';
-  const waUrl = text => WA + (text ? '?text=' + encodeURIComponent(text) : '');
+  const isMobile = () => { const ua = navigator.userAgentData; return ua ? ua.mobile : /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)); };
+  const waUrl = text => text ? 'https://api.whatsapp.com/send?text=' + encodeURIComponent(text) : WA;
   const rangeBar = (id, f, t) => `<div class="rng" id="${id}">
       ${field('من', `<input class="inp sm" type="date" data-r="f" value="${f}" max="${today()}">`)}${field('إلى', `<input class="inp sm" type="date" data-r="t" value="${t}" max="${today()}">`)}
       <span class="row"><button type="button" class="btn sm" data-q="day">اليوم</button><button type="button" class="btn sm" data-q="last">الشهر الماضي</button><button type="button" class="btn sm" data-q="this">هذا الشهر</button></span></div>`;
@@ -95,11 +97,21 @@
       ${ta('taken', 'ما تم أخذه في الحلقة', 'كل سطر = بند')}${ta('next', 'المطلوب للحلقة القادمة', 'كل سطر = بند')}${ta('review', 'المراجعة', 'كل سطر = بند')}${inp('grade', 'تقييم الأداء', 'مثال: ممتازة اللهم بارك')}
       <h4>شكل الرسالة</h4><pre class="wa-prev" id="mPrev"></pre>
       <div class="row wrap"><button type="button" class="btn pri" id="mSend">إرسال على واتساب</button><button type="button" class="btn" id="mCopy">نسخ النص</button><button type="button" class="btn" id="mBack">رجوع</button></div>
-      <p class="mute sm">سيفتح واتساب والرسالة جاهزة، اختاري محادثة ${esc(r.user.name)} ثم اضغطي إرسال.</p></form>`);
+      <p class="mute sm" id="mHint">${isMobile() ? `سيفتح واتساب والرسالة جاهزة، اختاري محادثة ${esc(r.user.name)} ثم اضغطي إرسال.` : `على الكمبيوتر: تُنسخ الرسالة ويُفتح واتساب، افتحي محادثة ${esc(r.user.name)} واضغطي Ctrl+V ثم إرسال.`}</p>
+      <p class="cert-msg" id="mMsg" hidden></p></form>`);
     const cur = () => { $$('[data-m]').forEach(x => { f[x.dataset.m] = x.value.trim(); }); return f; };
     const show = () => { $('#mPrev').textContent = msgText(cur()); };
     $$('[data-m]').forEach(x => x.addEventListener('input', show)); show();
-    $('#mSend').onclick = () => { cur(); if (f.dur) localStorage.setItem('ab-dur', f.dur); window.open(waUrl(msgText(f)), '_blank', 'noopener'); };
+    $('#mSend').onclick = async () => {
+      cur(); if (f.dur) localStorage.setItem('ab-dur', f.dur);
+      const t = msgText(f);
+      if (isMobile()) { window.open(waUrl(t), '_blank', 'noopener'); return; }
+      /* الكمبيوتر: واتساب ديسكتوب يُفسد الإيموجي القادمة من الرابط، فننسخ الرسالة لتُلصق كما هي (النسخ يبدأ قبل فتح واتساب) */
+      const copied = navigator.clipboard ? navigator.clipboard.writeText(t).then(() => true, () => false) : Promise.resolve(false);
+      window.open(WA, '_blank', 'noopener');
+      const m = $('#mMsg'); m.hidden = false;
+      m.textContent = (await copied) ? `✅ تم نسخ الرسالة. في واتساب افتحي محادثة ${r.user.name} واضغطي Ctrl+V (أو كليك يمين ← لصق) ثم إرسال.` : 'تعذّر النسخ تلقائيًا: اضغطي «نسخ النص» ثم الصقي الرسالة في محادثة الطالبة.';
+    };
     $('#mCopy').onclick = () => copyText(msgText(cur()));
     $('#mBack').onclick = back;
   }
@@ -134,7 +146,7 @@
     $('#rWa').onclick = () => { if (cur) waCompose(cur, teacher, () => openReport(u, back, teacher)); };
     if (back) $('#rBack').onclick = back;
   }
-  async function copyText(t) { try { await navigator.clipboard.writeText(t); App.toast('تم نسخ التقرير'); } catch (e) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); App.toast('تم نسخ التقرير'); } catch (x) { App.toast('تعذّر النسخ'); } a.remove(); } }
+  async function copyText(t) { try { await navigator.clipboard.writeText(t); App.toast('تم نسخ التقرير'); } catch (e) { App.toast('تعذّر النسخ، حدّدي النص من المعاينة وانسخيه'); } }
 
   /* ================= الشهادات ================= */
   function certForm(u, done) {
@@ -199,11 +211,16 @@
 
   Views.dash = async el => {
     if (role() === 'student' || !Auth.user) return;
-    el.dataset.tk = Math.random(); busy(el);
-    const r = await Auth.call('dash'); if (!alive(el)) return;
-    if (!r.ok) return failBox(el, r);
-    ctxGroups = r.groups;
-    return role() === 'admin' ? adminDash(el, r) : teacherDash(el, r);
+    const tk = el.dataset.tk = Math.random(), ck = 'ab-dash:' + Auth.user.id;
+    const paint = r => { ctxGroups = r.groups; return role() === 'admin' ? adminDash(el, r) : teacherDash(el, r); };
+    /* سرعة: تظهر آخر لوحة محفوظة فورًا، ثم تتحدّث من الخادم */
+    let shown = false;
+    try { const c = JSON.parse(sessionStorage.getItem(ck) || 'null'); if (c && c.ok) { paint(c); shown = true; } } catch (e) {}
+    if (!shown) busy(el);
+    const r = await Auth.call('dash'); if (!alive(el) || el.dataset.tk != tk) return;
+    if (!r.ok) return shown ? null : failBox(el, r);
+    try { sessionStorage.setItem(ck, JSON.stringify(r)); } catch (e) {}
+    return paint(r);
   };
 
   function followUps(r) {
@@ -432,7 +449,7 @@
       <textarea class="inp creds" id="crd" rows="4" readonly dir="rtl">${esc(t)}</textarea>
       <div class="row"><button class="btn pri" id="cpy">نسخ</button><button class="btn" id="cOk">تم</button></div>
       <p class="mute sm">احتفظي بها: لا يمكن عرض كلمة المرور مرة أخرى بعد إغلاق هذه النافذة، لكن يمكنكِ وضع كلمة جديدة في أي وقت.</p>`;
-    $('#cpy').onclick = async () => { const a = $('#crd'); a.select(); try { await navigator.clipboard.writeText(t); App.toast('تم النسخ'); } catch (e) { try { document.execCommand('copy'); App.toast('تم النسخ'); } catch (x) { App.toast('حدّدي النص وانسخيه يدويًا'); } } };
+    $('#cpy').onclick = async () => { const a = $('#crd'); a.select(); try { await navigator.clipboard.writeText(t); App.toast('تم النسخ'); } catch (e) { App.toast('النص محدّد، انسخيه بـ Ctrl+C'); } };
     $('#cOk').onclick = () => { UI.closeModal(); after && after(); };
   }
 
@@ -606,7 +623,7 @@
           </tbody></table></div>` : '<p class="mute">لا توجد طالبات.</p>'}
           <p class="mute sm">كل رسالة واتساب فيها تقرير الطالبة نفسها فقط، والمعلمة تختار محادثتها في واتساب.</p>`;
         $$('[data-rs]', box).forEach(b => b.onclick = () => { const st = data.students.find(s => s.id === b.dataset.rs); if (st) openReport(st, null, x.group.teacher); });
-        $$('[data-wa]', box).forEach(b => b.onclick = () => waCompose(S[+b.dataset.wa], x.group.teacher, UI.close));
+        $$('[data-wa]', box).forEach(b => b.onclick = () => waCompose(S[+b.dataset.wa], x.group.teacher, UI.closeModal));
       };
       wireRange($('#rngG', body), go); go(f0, t0);
     }

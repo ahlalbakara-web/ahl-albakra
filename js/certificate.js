@@ -62,7 +62,7 @@ window.Cert = (() => {
   async function share(c, waUrl, ready) {
     const bp = ready || png(c);
     const text = `مبارك يا ${c.student}! شهادة تقدير من أكاديمية رحلة أهل البقرة`;
-    const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+    const ua = navigator.userAgentData, mobile = ua ? ua.mobile : (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)));
     if (mobile && navigator.canShare) {
       const b = await bp, file = new File([b], fname(c), { type: 'image/png' });
       if (navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text }); return 'shared'; } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; } }

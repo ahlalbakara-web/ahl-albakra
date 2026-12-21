@@ -9,7 +9,7 @@ window.GAS_BACKEND = function (env) {
    الإعداد لمرة واحدة: شغّلي الدالة setup من المحرر (انظري دليل الإعداد).
    ============================================================ */
 
-var VERSION = '1.5';
+var VERSION = '1.6';
 
 /* أوراق الجدول وأعمدتها (الصف الأول عناوين) */
 var SHEETS = {
@@ -38,7 +38,7 @@ function doGet() {
 }
 
 function handle(req) {
-  MEMO = {};
+  MEMO = {}; SHC = {};
   try {
     var a = String(req.action || '');
     if (a === 'login') return login(req);
@@ -60,9 +60,11 @@ function handle(req) {
 
 /* ---------- أدوات الجدول ---------- */
 function ss() { return SpreadsheetApp.getActive(); }
+var SHC = {}; /* كل ورقة تُفتح مرة واحدة في الطلب */
 function sh(name) {
-  var s = ss().getSheetByName(name);
-  if (!s) { s = ss().insertSheet(name); s.appendRow(SHEETS[name]); s.setFrozenRows(1); }
+  if (SHC[name]) return SHC[name];
+  var s = SHC[name] = ss().getSheetByName(name);
+  if (!s) { s = SHC[name] = ss().insertSheet(name); s.appendRow(SHEETS[name]); s.setFrozenRows(1); }
   return s;
 }
 /* ذاكرة مؤقتة داخل الطلب الواحد: كل ورقة تُقرأ مرة واحدة فقط */
@@ -78,6 +80,25 @@ function rows(name) {
     out.push(o);
   }
   MEMO[name] = out;
+  return out;
+}
+/* سرعة: ورقة التقدم فيها بيانات كل الطالبات (حتى ٢٢٥ ألف حرف لكل طالبة)،
+   فلا نقرؤها كلها إلا عند الحاجة الفعلية. */
+function progOf(id) { /* صف طالبة واحدة فقط */
+  if (MEMO.Progress) return MEMO.Progress.filter(function (x) { return x.userId === id; })[0];
+  var s = sh('Progress'), n = s.getLastRow(); if (n < 2 || !id) return undefined;
+  var c = s.getRange(2, 1, n - 1, 1).createTextFinder(String(id)).matchEntireCell(true).findNext();
+  if (!c) return undefined;
+  var v = s.getRange(c.getRow(), 1, 1, SHEETS.Progress.length).getValues()[0], o = { _r: c.getRow() };
+  SHEETS.Progress.forEach(function (k, j) { o[k] = v[j] === undefined ? '' : v[j]; });
+  return o.userId === id ? o : undefined;
+}
+function progSummaries() { /* الملخص وآخر نشاط فقط، بدون عمود البيانات الكبير */
+  var out = {};
+  if (MEMO.Progress) { MEMO.Progress.forEach(function (p) { out[p.userId] = p; }); return out; }
+  var s = sh('Progress'), n = s.getLastRow(); if (n < 2) return out;
+  var ids = s.getRange(2, 1, n - 1, 1).getValues(), sd = s.getRange(2, 3, n - 1, 2).getValues();
+  for (var i = 0; i < ids.length; i++) if (ids[i][0]) out[ids[i][0]] = { userId: ids[i][0], summary: sd[i][0], updatedAt: sd[i][1] };
   return out;
 }
 function add(name, o) { delete MEMO[name]; sh(name).appendRow(SHEETS[name].map(function (k) { return o[k] === undefined ? '' : o[k]; })); }
@@ -196,7 +217,7 @@ function uniqueCheck(users, o, selfId) {
 function validPw(pw) { pw = String(pw || ''); if (pw.length < 4) throw new Error('كلمة المرور لازم تكون ٤ حروف أو أرقام على الأقل.'); return pw; }
 
 /* الطلبات التي تكتب في الجدول تُنفّذ واحدًا واحدًا */
-var WRITES = { logout: 1, changePassword: 1, saveProgress: 1, createUser: 1, updateUser: 1, resetPassword: 1, createGroup: 1, updateGroup: 1, setAttendance: 1, addHomework: 1, deleteHomework: 1, addNote: 1, deleteNote: 1, touch: 1, addRecord: 1, deleteRecord: 1, addCert: 1, deleteCert: 1 };
+var WRITES = { logout: 1, changePassword: 1, createUser: 1, updateUser: 1, resetPassword: 1, createGroup: 1, updateGroup: 1, setAttendance: 1, addHomework: 1, deleteHomework: 1, addNote: 1, deleteNote: 1, addRecord: 1, deleteRecord: 1, addCert: 1, deleteCert: 1 };
 
 var API = {
   me: function (me) { return { ok: true, user: pub(me) }; },
@@ -220,19 +241,24 @@ var API = {
 
   /* ----- التقدم ----- */
   loadProgress: function (me) {
-    var p = rows('Progress').filter(function (x) { return x.userId === me.id; })[0];
+    var p = progOf(me.id);
     return { ok: true, data: p ? joinData(p) : null, updatedAt: p ? p.updatedAt : null };
   },
   saveProgress: function (me, r) {
     var data = JSON.stringify(r.data || {}), sum = JSON.stringify(r.summary || {}).slice(0, CHUNK);
     if (data.length > CHUNK * 5) throw new Error('حجم بيانات التقدم كبير جدًا.');
-    var p = rows('Progress').filter(function (x) { return x.userId === me.id; })[0];
+    var p = progOf(me.id);
     /* لا نقبل نسخة أقدم من المحفوظة (جهازان لنفس الطالبة) */
     if (p && r.data && r.data._t) { var old = joinData(p); if (old && +old._t > +r.data._t) return { ok: true, stale: true, data: old }; }
     var o = p || { userId: me.id };
     ['data', 'data2', 'data3', 'data4', 'data5'].forEach(function (k, i) { o[k] = data.slice(i * CHUNK, (i + 1) * CHUNK); });
     o.summary = sum; o.updatedAt = now();
-    if (p) put('Progress', o); else add('Progress', o);
+    /* سرعة: صفوف التقدم وصفوف الحسابات لا تُحذف أبدًا، فتحديث صف الطالبة نفسها لا يحتاج قفل المنصة كلها
+       (فلا تنتظر الطالبات بعضهن). القفل فقط عند إضافة صف جديد. */
+    if (p) { put('Progress', o); return { ok: true }; }
+    var L = LockService.getScriptLock(); L.waitLock(20000);
+    try { delete MEMO.Progress; var q = progOf(me.id); if (q) { o._r = q._r; put('Progress', o); } else add('Progress', o); }
+    finally { L.releaseLock(); }
     return { ok: true };
   },
 
@@ -263,7 +289,7 @@ var API = {
   },
   group: function (me, r) {
     need(me.role !== 'student' && canGroup(me, r.groupId));
-    var prog = {}; rows('Progress').forEach(function (p) { prog[p.userId] = p; });
+    var prog = progSummaries();
     var st = rows('Users').filter(function (u) { return u.role === 'student' && u.groupId === r.groupId; }).map(function (u) {
       var o = pub(u), p = prog[u.id];
       o.summary = p && p.summary ? JSON.parse(p.summary) : null; o.activeAt = p ? p.updatedAt : '';
@@ -275,7 +301,7 @@ var API = {
   student: function (me, r) {
     var u = rows('Users').filter(function (x) { return x.id === r.id; })[0];
     need(canUser(me, u));
-    var p = rows('Progress').filter(function (x) { return x.userId === u.id; })[0], o = pub(u);
+    var p = progOf(u.id), o = pub(u);
     o.summary = p && p.summary ? JSON.parse(p.summary) : null; o.activeAt = p ? p.updatedAt : '';
     return { ok: true, user: o, notes: rows('Notes').filter(function (n) { return n.userId === u.id; }).map(note).reverse(),
       records: rows('Records').filter(function (x) { return x.userId === u.id; }).map(rec).sort(function (a, b) { return a.date < b.date ? 1 : -1; }),
@@ -284,7 +310,7 @@ var API = {
   },
   users: function (me, r) {
     need(isAdmin(me));
-    var prog = {}; rows('Progress').forEach(function (p) { prog[p.userId] = p; });
+    var prog = progSummaries();
     return { ok: true, users: rows('Users').map(function (u) { var o = pub(u), p = prog[u.id]; o.summary = p && p.summary ? JSON.parse(p.summary) : null; o.activeAt = p ? p.updatedAt : ''; return o; }) };
   },
   createUser: function (me, r) {
@@ -433,6 +459,7 @@ var API = {
     need(me.role !== 'student' && canGroup(me, r.groupId));
     var g = rows('Groups').filter(function (x) { return x.id === r.groupId; })[0];
     var st = rows('Users').filter(function (u) { return u.role === 'student' && u.groupId === r.groupId && bool(u.active); });
+    if (st.length > 3) rows('Progress'); /* طالبات كثيرات: قراءة واحدة أسرع من بحث لكل طالبة */
     var t = rows('Users').filter(function (u) { return u.id === g.teacherId; })[0];
     return { ok: true, group: { id: g.id, name: g.name, teacher: t ? t.name : '' }, from: rng(r).from, to: rng(r).to,
       homework: rows('Homework').filter(function (h) { return h.groupId === g.id && inRange(dayOf(h.createdAt), rng(r)); }).map(hw),
@@ -443,7 +470,7 @@ var API = {
   dash: function (me) {
     need(me.role !== 'student');
     var users = rows('Users'), td = day(new Date());
-    var prog = {}; rows('Progress').forEach(function (p) { prog[p.userId] = p; });
+    var prog = progSummaries();
     var att = rows('Attendance'), hwk = rows('Homework');
     var gs = myGroups(me).filter(function (g) { return bool(g.active); });
     var ids = {}; gs.forEach(function (g) { ids[g.id] = 1; });
@@ -472,6 +499,7 @@ var API = {
   /* تقرير كل الحلقات للمشرفة في فترة */
   allReport: function (me, r) {
     need(isAdmin(me)); var R = rng(r);
+    rows('Progress'); /* كل الطالبات: قراءة واحدة */
     var users = rows('Users');
     return { ok: true, from: R.from, to: R.to, groups: rows('Groups').filter(function (g) { return bool(g.active); }).map(function (g) {
       var t = users.filter(function (u) { return u.id === g.teacherId; })[0];
@@ -530,7 +558,7 @@ function inRange(d, R) { return !!d && d >= R.from && d <= R.to; }
 /* تقرير طالبة في فترة: كل رقم محسوب من سجل موجود (اختبارات المنصة، سجل التسميع، الحضور، الملاحظات، الواجبات) */
 function studentReport(u, from, to) {
   var R = rng({ from: from, to: to });
-  var p = rows('Progress').filter(function (x) { return x.userId === u.id; })[0], data = p ? joinData(p) : null;
+  var p = progOf(u.id), data = p ? joinData(p) : null;
   var sum = p && p.summary ? JSON.parse(p.summary) : null;
   var platNew = [], quizzes = [], since = '';
   if (data) {
