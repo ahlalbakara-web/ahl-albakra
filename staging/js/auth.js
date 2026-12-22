@@ -179,6 +179,7 @@ window.Auth = (() => {
   }
 
   function signOut(forced, msg) {
+    if (window.UI) UI.stop();
     savingClear();
     if (!forced && token) call('logout');
     token = null; user = null; set(TK, null); set(UK, null);

@@ -27,7 +27,7 @@
       <div id="lvl"></div>`;
     $$('.seg button', el).forEach(b => {
       b.classList.toggle('on', b.dataset.l === level);
-      b.onclick = () => { UI.stop(); level = b.dataset.l; Views.hifz(el, {}); App.top(); };
+      b.onclick = () => { level = b.dataset.l; Views.hifz(el, {}); App.top(); };
     });
     (level === 'page' ? pageLv : aya)($('#lvl', el));
   };
@@ -174,7 +174,7 @@
         ${page < App.index.pages[App.index.pages.length - 1].n ? `<button class="btn" id="pgNext">الصفحة التالية (${ar(page + 1)}) ←</button>` : ''}
       </div>`;
     /* الصفحة السابقة والتالية في السورة كلها؛ ينتقل الربع تلقائيًا عند الحاجة */
-    const goPage = n => { UI.stop(); curtain = 0; App.go('hifz', { page: n }); };
+    const goPage = n => { curtain = 0; App.go('hifz', { page: n }); };
     if ($('#pgPrev', el)) $('#pgPrev', el).onclick = () => goPage(page - 1);
     if ($('#pgNext', el)) $('#pgNext', el).onclick = () => goPage(page + 1);
     /* تلاوة الصفحة كاملة */
@@ -183,7 +183,7 @@
     const mark = n => $$('[data-v]', el).forEach(c => c.classList.toggle('playing', +c.dataset.v === n));
     /* المشغل الصغير وأزرار الشريط يتحكمان في نفس التلاوة */
     UI.onAudio = (st, n) => {
-      if (!el.isConnected || !$('#pPause', el)) return;
+      if (!el.isConnected || !$('#pPause', el) || !$('#pNow', el)) return;
       if (st === 'stop') { pBtns(false); mark(0); $('#pPause', el).innerHTML = UI.icon('pause'); return; }
       pBtns(true); $('#pPause', el).innerHTML = st === 'pause' ? UI.icon('play') : UI.icon('pause');
     };
@@ -192,13 +192,17 @@
       UI.playSeq(full, {
         repeat: +$('#pRep', el).value,
         title: 'سورة البقرة · صفحة ' + page,
-        onRepeat: (r, t) => { $('#pRepNow', el).textContent = t ? `التكرار ${ar(r)} من ${ar(t)}` : `التكرار ${ar(r)} · مستمر`; },
-        onVerse: n => { $('#pNow', el).innerHTML = `الآية <b>${ar(n)}</b> (${ar(full.indexOf(n) + 1)} من ${ar(full.length)})`; mark(n); },
-        onEnd: () => { $('#pNow', el).textContent = 'انتهت التلاوة'; $('#pRepNow', el).textContent = ''; },
+        onRepeat: (r, t) => { const x = $('#pRepNow', el); if (!x) return; x.textContent = t ? `التكرار ${ar(r)} من ${ar(t)}` : `التكرار ${ar(r)} · مستمر`; },
+        onVerse: n => { const x = $('#pNow', el); if (!x) return; x.innerHTML = `الآية <b>${ar(n)}</b> (${ar(full.indexOf(n) + 1)} من ${ar(full.length)})`; mark(n); },
+        onEnd: () => { const x = $('#pNow', el), y = $('#pRepNow', el); if (x) x.textContent = 'انتهت التلاوة'; if (y) y.textContent = ''; },
         onFail: () => { $('#pNow', el).textContent = '';
           $('#pMsg', el).innerHTML = `<p class="alert">التلاوة لا تعمل داخل هذه المعاينة، وستعمل بعد نشر المنصة. حتى ذلك الحين افتحي تلاوة آيات الصفحة:<br>${full.map(x => `<a href="${UI.audioUrl(x)}" target="_blank" rel="noopener">آية ${ar(x)}</a>`).join(' · ')}</p>`; }
       });
     };
+    /* العودة للصفحة أثناء تلاوة جارية (بدأت ثم تنقلت الطالبة): الأزرار والعداد يعكسان الحالة الحالية */
+    const st0 = UI.audioState();
+    if (st0.active && st0.seq) { pBtns(true); $('#pRep', el).value = String(st0.total); if ($('#pRep', el)._dd) $('#pRep', el)._dd.sync();
+      $('#pRepNow', el).textContent = st0.total ? `التكرار ${ar(st0.round)} من ${ar(st0.total)}` : `التكرار ${ar(st0.round)} · مستمر`; }
     $('#pPause', el).onclick = () => UI.toggle();
     $('#pStop', el).onclick = () => { UI.stop(); $('#pNow', el).textContent = ''; $('#pRepNow', el).textContent = ''; };
 

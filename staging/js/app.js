@@ -119,7 +119,7 @@
     $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav.split(' ').includes(fn)));
     const on = $('#tabs a.on'); if (on) { const sc = $('#tabs'); sc.scrollLeft = on.offsetLeft - sc.clientWidth / 2 + on.clientWidth / 2; }
     document.body.dataset.view = fn;
-    UI.stop();
+    /* التنقل داخل المنصة لا يوقف التلاوة: المشغل عالمي ويبقى يعمل (زر الإنهاء في المشغل الصغير) */
     const el = $('#view');
     el.innerHTML = ''; delete el.dataset.tk; /* أي تحميل قديم لم يكتمل لا يكتب فوق الصفحة الجديدة */
     document.body.classList.remove('pagelv');

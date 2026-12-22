@@ -61,7 +61,10 @@ window.UI = (() => {
   function closeModal() { $('#modal').hidden = true; }
 
   /* التلاوة بصوت الحصري (everyayah). إذا منعها المتصفح أو بيئة المعاينة تظهر وصلة بديلة */
-  let audio, left = 0, paused = false, curN = 0, onAudio = null;
+  let audio = null, left = 0, paused = false, curN = 0, onAudio = null, active = false, gen = 0, seqState = null, preload = null;
+  /* عنصر صوت واحد عالمي يعاد استخدامه لكل الآيات: لا يُدمَّر بالتنقل داخل المنصة،
+     وبقاؤه نفسه يساعد المتصفح على إبقاء التلاوة والشاشة مقفولة/في الخلفية */
+  const player = () => { if (!audio) { audio = new Audio(); audio.preload = 'auto'; audio.setAttribute('playsinline', ''); } return audio; };
   const url = n => `https://everyayah.com/data/Husary_128kbps/002${String(n).padStart(3, '0')}.mp3`;
   /* مشغل صغير ثابت أسفل الشاشة يظهر أثناء التلاوة، حتى لا تبحث الطالبة عن الأزرار */
   const mini = document.createElement('div');
@@ -72,22 +75,24 @@ window.UI = (() => {
     mini.hidden = st === 'stop';
     if (st !== 'stop') {
       mini.querySelector('.mini-ic').innerHTML = icon('call');
-      mini.querySelector('.mini-t').innerHTML = `الحصري · <b>الآية ${ar(curN)}</b>${paused ? ' (متوقفة)' : ''}`;
+      mini.querySelector('.mini-t').innerHTML = `الحصري · <b>الآية ${ar(curN)}</b>${seqState ? ` · التكرار ${ar(seqState.round)}${seqState.total ? ' من ' + ar(seqState.total) : ' · مستمر'}` : ''}${paused ? ' (متوقفة)' : ''}`;
       mini.querySelector('[data-m=pp]').innerHTML = paused ? icon('play') + ' متابعة' : icon('pause') + ' إيقاف مؤقت';
       mini.querySelector('[data-m=stop]').innerHTML = icon('stop');
     }
+    try { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = st === 'stop' ? 'none' : paused ? 'paused' : 'playing'; } catch (e) {}
     if (onAudio) onAudio(st, curN);
   };
   mini.onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; b.dataset.m === 'pp' ? toggle() : stop(); };
   function play(n, times, onFail) {
-    stop(); left = times || 1; curN = n; paused = false;
-    audio = new Audio(url(n));
-    audio.onended = () => { if (--left > 0) { audio.currentTime = 0; audio.play().catch(() => {}); } else { audio = null; emit('stop'); } };
-    const fail = () => { audio = null; emit('stop'); onFail && onFail(url(n)); };
-    audio.onerror = fail;
-    audio.play().then(() => emit('play')).catch(fail);
+    stop(); const g = gen; left = times || 1; curN = n; paused = false; active = true;
+    mediaSession('سورة البقرة · الآية ' + n);
+    const a = player(); a.src = url(n);
+    a.onended = () => { if (g !== gen) return; if (--left > 0) { a.currentTime = 0; a.play().catch(() => {}); } else stop(); };
+    const fail = () => { if (g !== gen) return; stop(); onFail && onFail(url(n)); };
+    a.onerror = fail;
+    a.play().then(() => { if (g === gen) emit('play'); }).catch(fail);
   }
-  function stop() { const was = !!audio || seqOn; if (audio) { audio.onended = audio.onerror = null; audio.pause(); audio = null; } seqOn = false; paused = false; if (was) emit('stop'); }
+  function stop() { const was = active || seqOn; gen++; if (audio) { audio.onended = audio.onerror = null; audio.pause(); audio.removeAttribute('src'); } seqOn = false; seqState = null; active = false; paused = false; preload = null; if (was) emit('stop'); }
 
   /* تلاوة متتابعة لمجموعة آيات (الصفحة كاملة) آية بعد آية */
   let seqOn = false;
@@ -101,29 +106,40 @@ window.UI = (() => {
     } catch (e) {}
   }
   function playSeq(list, o) {
-    stop(); seqOn = true; paused = false; let i = 0, round = 1;
-    const total = o.repeat || 1; /* 0 = تكرار مستمر */
-    mediaSession(o.title || 'تلاوة الصفحة');
-    o.onRepeat && o.onRepeat(round, total);
-    const next = () => {
-      if (!seqOn) return;
+    stop(); const g = gen; seqOn = true; active = true; paused = false; let i = 0;
+    /* 0 = تكرار مستمر بلا نهاية. انتبه: `o.repeat || 1` كان يحوّل 0 إلى 1 فيقف بعد مرة واحدة */
+    const total = o.repeat === 0 ? 0 : (+o.repeat || 1);
+    seqState = { round: 1, total, title: o.title || 'تلاوة الصفحة' };
+    mediaSession(seqState.title);
+    o.onRepeat && o.onRepeat(seqState.round, total);
+    const next = tries => {
+      if (!seqOn || g !== gen) return;
       if (i >= list.length) {
-        if (total === 0 || round < total) { round++; i = 0; o.onRepeat && o.onRepeat(round, total); }
-        else { seqOn = false; audio = null; emit('stop'); o.onEnd && o.onEnd(); return; }
+        if (total === 0 || seqState.round < total) { seqState.round++; i = 0; o.onRepeat && o.onRepeat(seqState.round, total); }
+        else { stop(); o.onEnd && o.onEnd(); return; }
       }
-      const n = list[i++]; curN = n; o.onVerse && o.onVerse(n);
-      audio = new Audio(url(n));
-      audio.onended = next;
-      const fail = () => { seqOn = false; audio = null; emit('stop'); o.onFail && o.onFail(url(n), n); };
-      audio.onerror = fail;
-      audio.play().then(() => emit('play')).catch(fail);
+      const n = list[i]; curN = n; o.onVerse && o.onVerse(n);
+      const a = player(); a.src = url(n);
+      /* تجهيز الآية التالية مسبقًا (مع الالتفاف لأول الصفحة عند التكرار) لتقليل الفجوات في الخلفية */
+      const nx = list[i + 1] !== undefined ? list[i + 1] : (total === 0 || seqState.round < total ? list[0] : null);
+      if (nx) { preload = new Audio(url(nx)); preload.preload = 'auto'; }
+      a.onended = () => { if (g === gen) { i++; next(0); } };
+      const fail = () => {
+        if (g !== gen || !seqOn) return;
+        /* عطل شبكة عابر في الخلفية لا ينهي التكرار: إعادة محاولة الآية نفسها مرتين */
+        if ((tries || 0) < 2) setTimeout(() => { if (g === gen && seqOn) next((tries || 0) + 1); }, 900);
+        else { stop(); o.onFail && o.onFail(url(n), n); }
+      };
+      a.onerror = fail;
+      a.play().then(() => { if (g === gen) emit('play'); }).catch(fail);
     };
-    next();
+    next(0);
   }
-  const pause = () => { if (audio) { audio.pause(); paused = true; emit('pause'); } };
-  const resume = () => { if (audio) { audio.play().catch(() => {}); paused = false; emit('play'); } };
+  const pause = () => { if (active && audio) { audio.pause(); paused = true; emit('pause'); } };
+  const resume = () => { if (active && audio) { audio.play().catch(() => {}); paused = false; emit('play'); } };
   const toggle = () => paused ? resume() : pause();
-  const playing = () => !!audio;
+  const playing = () => active;
+  const audioState = () => ({ active, paused, verse: curN, seq: seqOn, round: seqState ? seqState.round : 0, total: seqState ? seqState.total : 1 });
 
   /* حجم خط القراءة (التفسير ونص الآيات والاختبارات)، يُحفظ على الجهاز */
   const FS = 'ahl-albaqarah-staging-fs', FSV = [0.9, 1, 1.15, 1.3, 1.45];
@@ -197,7 +213,7 @@ window.UI = (() => {
   /* الأقسام تعيد رسم أجزاء منها، فنحوّل أي قائمة جديدة تلقائيًا */
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.tagName === 'SELECT') dropdown(n); else if (n.querySelector) n.querySelectorAll('select').forEach(dropdown); } }))).observe(document.body, { childList: true, subtree: true });
 
-  return { $, $$, esc, qf, ar, num, pct, rng, dateAr, skel, rich, shuffle, ST, KIND, stBadge, icon, modal, closeModal, play, stop, playSeq, pause, resume, toggle, playing, enhance, dropdown, audioUrl: url, fsCtl, swipe, hint, ago, set onAudio(f) { onAudio = f; } };
+  return { $, $$, esc, qf, ar, num, pct, rng, dateAr, skel, rich, shuffle, ST, KIND, stBadge, icon, modal, closeModal, play, stop, playSeq, pause, resume, toggle, playing, audioState, enhance, dropdown, audioUrl: url, fsCtl, swipe, hint, ago, set onAudio(f) { onAudio = f; } };
 })();
 /* أيقونات الشريط الجانبي وبطاقات الأقسام */
 document.querySelectorAll('.ic[data-ic]').forEach(e => { e.innerHTML = UI.icon(e.dataset.ic); });
