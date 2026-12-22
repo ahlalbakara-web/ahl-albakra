@@ -3,8 +3,8 @@
    ما دام api فارغًا تعمل المنصة «نسخة تجريبية»: الحسابات والبيانات محفوظة على هذا الجهاز فقط.
    ============================================================ */
 window.APP_CONFIG = {
-  /* رابط تطبيق الويب من Apps Script، ينتهي بـ /exec  (مثال: 'https://script.google.com/macros/s/XXXX/exec') */
-  api: 'https://script.google.com/macros/s/AKfycbyXg3YVGLOH36jXUIV6syCEffsqnUz5PYmED8YkLuTFyOrW91vipq3n9GD911Lyid9E1A/exec',
+  /* رابط خادم Supabase (Edge Function) */
+  api: 'https://uwfewsshanhbhvdwtujt.supabase.co/functions/v1/api',
   /* معرّف عميل Google لزر «الدخول بحساب Google»، ينتهي بـ .apps.googleusercontent.com  (فارغ = الزر لا يظهر) */
   googleClientId: ''
 };
