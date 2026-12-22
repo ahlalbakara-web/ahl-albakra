@@ -1,6 +1,6 @@
 /* عامل الخدمة: الشبكة أولًا دائمًا لصفحات وملفات المنصة حتى تظهر التحديثات فورًا،
    والنسخة المحفوظة عند انقطاع الإنترنت فقط. صور المصحف من المحفوظة أولًا لأنها لا تتغير. */
-const V = 'ahl-albaqarah-v14';
+const V = 'ahl-albaqarah-v15';
 const PAGES = 'ahl-albaqarah-pages';
 const SHELL = ['./', './index.html?v=14', './css/style.css?v=14', './manifest.webmanifest', './images/logo.jpg', './images/rub-end.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

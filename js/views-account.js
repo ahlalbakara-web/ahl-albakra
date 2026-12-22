@@ -193,7 +193,7 @@
     $('#cSh').onclick = async () => {
       const r = await Cert.share(c, WA, ready);
       if (r === 'copied') msg('✅ تم نسخ صورة الشهادة. في واتساب افتحي محادثة الطالبة، ثم اضغطي <b>Ctrl+V</b> للّصق (أو كليك يمين ثم «لصق»)، وبعدها إرسال.');
-      else if (r === 'download') msg('✅ تم تحميل صورة الشهادة على جهازك. في واتساب افتحي محادثة الطالبة، واضغطي 📎 ← صور، واختاري الصورة من التنزيلات.');
+      else if (r === 'download') msg('تم تحميل صورة الشهادة على جهازك. في واتساب افتحي محادثة الطالبة، واضغطي زر الإرفاق ثم صور، واختاري الصورة من التنزيلات.');
     };
     $('#cDl').onclick = () => Cert.save(c);
     $('#cOk').onclick = done;
@@ -320,7 +320,7 @@
     const L = r.certificates.filter(c => !certG || c.groupId === certG);
     el.innerHTML = `${Auth.bar()}<div class="vh"><div><h2>الشهادات</h2><p class="mute">كل الشهادات التي مُنحت لطالبات ${role() === 'admin' ? 'المنصة' : 'حلقاتك'}.</p></div><button class="btn pri" id="newCert">شهادة جديدة</button></div>
       ${G.length > 1 ? `<div class="gpick">${field('الحلقة', `<select class="inp" id="cgSel"><option value="">كل الحلقات</option>${G.map(g => `<option value="${esc(g.id)}" ${g.id === certG ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`)}</div>` : ''}
-      <div class="card">${L.length ? `<ul class="certs">${L.map((c, i) => `<li><b>${esc(c.title || c.reason)}</b><small>${esc(c.student)} · ${dfmt(c.date)} · ${esc(c.by)} · <span dir="ltr">${esc(c.no)}</span></small><span class="row"><button class="btn sm pri" data-cs="${i}">عرض وإرسال</button><button type="button" class="linkbtn danger" data-cdel="${esc(c.id)}">حذف</button></span></li>`).join('')}</ul>` : '<p class="mute">لا توجد شهادات بعد. اضغطي «شهادة جديدة» لمنح أول شهادة.</p>'}</div>`;
+      <div class="card">${L.length ? `<ul class="certs">${L.map((c, i) => `<li><b>${esc(c.title || c.reason)}</b><small>${esc(c.student)} · ${dfmt(c.date)} · ${esc(c.by)} · <span dir="ltr">${esc(c.no)}</span></small><span class="row"><button class="btn sm pri" data-cs="${i}">عرض وإرسال</button><button type="button" class="btn sm danger" data-cdel="${esc(c.id)}">حذف</button></span></li>`).join('')}</ul>` : '<p class="mute">لا توجد شهادات بعد. اضغطي «شهادة جديدة» لمنح أول شهادة.</p>'}</div>`;
     if ($('#cgSel', el)) $('#cgSel', el).onchange = e => { certG = e.target.value; back(); };
     $('#newCert', el).onclick = async () => { const d = await Auth.call('dash'); if (!d.ok) return App.toast(d.error); pickStudent(d.students, d.groups, 'شهادة جديدة لأي طالبة؟', s => certForm(s, () => { UI.closeModal(); back(); })); };
     $$('[data-cs]', el).forEach(b => b.onclick = () => { const c = L[+b.dataset.cs]; UI.modal('<h3>الشهادة</h3>'); certSent(c, { id: c.userId, name: c.student }, UI.closeModal); });
@@ -394,7 +394,7 @@
       <h4>ملاحظة أو درجة جديدة</h4>
       <form id="nForm" class="frm" novalidate><textarea class="inp" id="nNote" rows="2" placeholder="مثال: أحسنتِ في تسميع الصفحة ٥، راجعي الآيات \u2066١٠–١٢\u2069"></textarea>
         <div class="row"><input class="inp sm" id="nGrade" placeholder="الدرجة (اختياري)" maxlength="20"><button class="btn pri">حفظ</button></div><p class="alert" hidden></p></form>
-      ${r.notes.length ? `<ul class="notes">${r.notes.map(n => `<li>${n.grade ? `<span class="grade">${esc(n.grade)}</span>` : ''}<p>${esc(n.note)}</p><small>${esc(n.by)} · ${dfmt(n.date)} <button type="button" class="linkbtn danger" data-delnote="${esc(n.id)}">حذف</button></small></li>`).join('')}</ul>` : ''}
+      ${r.notes.length ? `<ul class="notes">${r.notes.map(n => `<li>${n.grade ? `<span class="grade">${esc(n.grade)}</span>` : ''}<p>${esc(n.note)}</p><small>${esc(n.by)} · ${dfmt(n.date)} <button type="button" class="btn sm danger" data-delnote="${esc(n.id)}">حذف</button></small></li>`).join('')}</ul>` : ''}
       <h4>سجل التسميع</h4>
       <form id="rForm" class="frm rec-f" novalidate>
         <div class="row wrap">${field('النوع', `<select class="inp" id="rKind"><option value="new">حفظ جديد</option><option value="review">مراجعة</option><option value="before">محفوظ قبل المنصة</option></select>`)}
@@ -403,10 +403,10 @@
         <div class="row wrap rub-q"><small class="mute">ربع كامل:</small>${App.index.rubs.map(x => `<button type="button" class="chip" data-rq="${x.from}-${x.to}" title="الآيات \u2066${ar(x.from)}–${ar(x.to)}\u2069">${ar(x.id)}</button>`).join('')}</div>
         <input class="inp" id="rNote" maxlength="300" placeholder="ملاحظة (اختياري)">
         <p class="alert" hidden></p><div class="row"><button class="btn pri sm">تسجيل</button></div></form>
-      ${r.records.length ? `<ul class="plain recs">${r.records.map(x => `<li><span class="chip">${KIND[x.kind]}</span> الآيات ${rng(x.from, x.to)} <small class="mute">${dfmt(x.date)}${x.note ? ' · ' + esc(x.note) : ''}</small> <button type="button" class="linkbtn danger" data-delrec="${esc(x.id)}">حذف</button></li>`).join('')}</ul>` : '<p class="mute sm">لا يوجد تسجيل بعد. سجّلي هنا ما سمّعته الطالبة معكِ، وما حفظته قبل المنصة.</p>'}
+      ${r.records.length ? `<ul class="plain recs">${r.records.map(x => `<li><span class="chip">${KIND[x.kind]}</span> الآيات ${rng(x.from, x.to)} <small class="mute">${dfmt(x.date)}${x.note ? ' · ' + esc(x.note) : ''}</small> <button type="button" class="btn sm danger" data-delrec="${esc(x.id)}">حذف</button></li>`).join('')}</ul>` : '<p class="mute sm">لا يوجد تسجيل بعد. سجّلي هنا ما سمّعته الطالبة معكِ، وما حفظته قبل المنصة.</p>'}
       <h4>التقارير والشهادات</h4>
       <div class="row wrap"><button class="btn pri sm" id="sRep">تقرير الطالبة</button><button class="btn sm" id="sCert">شهادة جديدة</button></div>
-      ${r.certificates.length ? `<ul class="certs">${r.certificates.map((c, i) => `<li><b>${esc(c.title || c.reason)}</b><small>${dfmt(c.date)} · ${esc(c.by)} · <span dir="ltr">${esc(c.no)}</span></small><span class="row"><button class="btn sm" data-csend="${i}">إرسال</button><button type="button" class="linkbtn danger" data-cdel="${esc(c.id)}">حذف</button></span></li>`).join('')}</ul>` : ''}
+      ${r.certificates.length ? `<ul class="certs">${r.certificates.map((c, i) => `<li><b>${esc(c.title || c.reason)}</b><small>${dfmt(c.date)} · ${esc(c.by)} · <span dir="ltr">${esc(c.no)}</span></small><span class="row"><button class="btn sm" data-csend="${i}">إرسال</button><button type="button" class="btn sm danger" data-cdel="${esc(c.id)}">حذف</button></span></li>`).join('')}</ul>` : ''}
       <h4>تصحيح تقدم آية</h4>
       <form id="rvForm" class="frm" novalidate><div class="row wrap">${field('رقم الآية', `<input class="inp sm num" id="rvN" type="number" min="1" max="286" inputmode="numeric">`)}
         <button class="btn sm danger">إعادة ضبط حالة الآية</button></div>
@@ -466,7 +466,7 @@
     };
   }
 
-  const genPw = () => String(Math.floor(1000 + Math.random() * 9000));
+  const genPw = () => { const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; const a=new Uint32Array(10); (window.crypto||{}).getRandomValues ? crypto.getRandomValues(a) : a.forEach((_,i)=>a[i]=Math.random()*1e9); return [...a].map(n=>c[n%c.length]).join(''); };
   const linkTxt = (u, pw) => `رحلة أهل البقرة\nالرابط: ${location.origin + location.pathname}\nاسم الدخول: ${u.phone || u.username}\nكلمة المرور: ${pw}`;
   function showCreds(u, pw, title, after) {
     const t = linkTxt(u, pw);
@@ -489,18 +489,17 @@
       ${!isNew && staff && role() === 'admin' && u.id !== Auth.user.id ? field('الدور', `<select class="inp" id="uRole"><option value="teacher" ${u.role === 'teacher' ? 'selected' : ''}>معلمة</option><option value="admin" ${u.role === 'admin' ? 'selected' : ''}>مشرفة</option></select>`) : ''}
       ${!staff && isNew ? field('الحلقة', `<select class="inp" id="uGroup">${gs.map(g => `<option value="${esc(g.id)}" ${opts.groupId === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`) : ''}
       <p class="fld-h">بيانات الدخول (واحدة منهما على الأقل):</p>
-      ${field('رقم الموبايل', `<input class="inp" id="uPhone" dir="ltr" inputmode="tel" value="${esc(u ? u.phone : '')}">`, 'الطالبة تدخل برقمها')}
+      ${field('رقم الموبايل', `<input class="inp" id="uPhone" dir="ltr" inputmode="tel" value="${esc(u ? u.phone : '')}">`, staff ? 'تدخل به المعلمة أو المشرفة' : 'تدخل به الطالبة')}
       ${field('اسم المستخدم', `<input class="inp" id="uUser" dir="ltr" autocapitalize="off" value="${esc(u ? u.username : '')}">`, 'حروف إنجليزية أو أرقام، مثل: maryam01')}
-      ${isNew ? field('كلمة المرور', `<span class="pw"><input class="inp" id="uPw" dir="ltr" value="${genPw()}"><button type="button" class="pw-eye" id="uGen">رقم آخر</button></span>`, 'كلمة بسيطة تتذكرها (٤ على الأقل)') : ''}
-      ${field('بريد Google (اختياري)', `<input class="inp" id="uMail" dir="ltr" type="email" value="${esc(u ? u.email : '')}">`, 'لو سجّلتِه تقدر تدخل بزر Google كمان')}
+      ${isNew ? field('كلمة المرور', `<span class="pw"><input class="inp" id="uPw" type="password" dir="ltr" value="${genPw()}"><button type="button" class="pw-eye" data-show="uPw">إظهار</button><button type="button" class="pw-eye" data-copy="uPw">نسخ</button><button type="button" class="pw-eye" id="uGen">توليد أخرى</button></span>`, 'كلمة مرور قوية متولدة تلقائيًا، ويمكنك تغييرها (٨ على الأقل)') : ''}
       <p class="alert" hidden></p>
       <div class="row"><button class="btn pri">${isNew ? 'إنشاء الحساب' : 'حفظ'}</button><button type="button" class="btn" id="uCancel">إلغاء</button></div></form>`);
-    if ($('#uGen')) $('#uGen').onclick = () => { $('#uPw').value = genPw(); };
+    if ($('#uGen')) $('#uGen').onclick = () => { $('#uPw').value = genPw(); }; wirePw();
     $('#uCancel').onclick = () => (isNew ? UI.closeModal() : after && after());
     guard($('#uForm'), () => $('#uName').value.trim() && ($('#uPhone').value.trim() || $('#uUser').value.trim()));
     $('#uForm').onsubmit = async e => {
       e.preventDefault();
-      const d = { name: $('#uName').value, phone: $('#uPhone').value, username: $('#uUser').value, email: $('#uMail').value };
+      const d = { name: $('#uName').value, phone: $('#uPhone').value, username: $('#uUser').value, email: u ? u.email : '' };
       if ($('#uRole')) d.role = $('#uRole').value;
       let x;
       if (isNew) {
@@ -516,11 +515,12 @@
       App.toast('تم الحفظ'); after && after();
     };
   }
+  function wirePw() { $$('[data-show]').forEach(b => b.onclick = () => { const i = $('#' + b.dataset.show); i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? 'إظهار' : 'إخفاء'; }); $$('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText($('#' + b.dataset.copy).value); App.toast('تم نسخ كلمة المرور'); } catch (e) { App.toast('تعذر النسخ التلقائي'); } }); }
   function pwForm(u, after) {
     UI.modal(`<form id="pForm" class="frm" novalidate><h3>كلمة مرور جديدة لـ${esc(u.name)}</h3>
-      ${field('كلمة المرور الجديدة', `<span class="pw"><input class="inp" id="pPw" dir="ltr" value="${genPw()}"><button type="button" class="pw-eye" id="pGen">رقم آخر</button></span>`)}
+      ${field('كلمة المرور الجديدة', `<span class="pw"><input class="inp" id="pPw" type="password" dir="ltr" value="${genPw()}"><button type="button" class="pw-eye" data-show="pPw">إظهار</button><button type="button" class="pw-eye" data-copy="pPw">نسخ</button><button type="button" class="pw-eye" id="pGen">توليد أخرى</button></span>`)}
       <p class="alert" hidden></p><div class="row"><button class="btn pri">حفظ</button><button type="button" class="btn" id="pCancel">إلغاء</button></div></form>`);
-    $('#pGen').onclick = () => { $('#pPw').value = genPw(); };
+    $('#pGen').onclick = () => { $('#pPw').value = genPw(); }; wirePw();
     $('#pCancel').onclick = () => after && after();
     $('#pForm').onsubmit = async e => {
       e.preventDefault();
@@ -665,7 +665,7 @@
         <textarea class="inp" id="hText" rows="2" placeholder="مثال: احفظي صفحة ١٢، وراجعي الربع الثاني"></textarea>
         <div class="row wrap">${field('موعد التسليم (اختياري)', `<input class="inp sm" type="date" id="hDue" min="${today()}">`)}</div>
         <p class="alert" hidden></p><div class="row"><button class="btn pri">إضافة الواجب</button></div></form></div>
-        <div class="card"><h3>واجبات الحلقة</h3>${data.homework.length ? `<ul class="hw">${data.homework.map(h => `<li><p>${esc(h.text)}</p><small>${h.due ? 'التسليم: ' + dfmt(h.due) + ' · ' : ''}أُضيف ${rel(h.createdAt)} <button type="button" class="linkbtn danger" data-delhw="${esc(h.id)}">حذف</button></small></li>`).join('')}</ul>` : '<p class="mute">لا توجد واجبات بعد.</p>'}</div>`;
+        <div class="card"><h3>واجبات الحلقة</h3>${data.homework.length ? `<ul class="hw">${data.homework.map(h => `<li><p>${esc(h.text)}</p><small>${h.due ? 'التسليم: ' + dfmt(h.due) + ' · ' : ''}أُضيف ${rel(h.createdAt)} <button type="button" class="btn sm danger" data-delhw="${esc(h.id)}">حذف</button></small></li>`).join('')}</ul>` : '<p class="mute">لا توجد واجبات بعد.</p>'}</div>`;
       guard($('#hForm', body), () => $('#hText', body).value.trim().length > 0);
       $('#hForm', body).onsubmit = async e => {
         e.preventDefault();
@@ -783,7 +783,7 @@
       body.innerHTML = UI.skel();
       const r = await Auth.call('audit', { limit: 500 }); if (!alive(el)) return;
       if (!r.ok) { body.innerHTML = `<p class="alert">${esc(r.error)}</p>`; return; }
-      body.innerHTML = `<div class="card"><h3>سجل التعديلات</h3><p class="mute sm">كل إضافة أو تعديل أو حذف: مين عمله وإمتى. لا يمكن تعديل هذا السجل من المنصة.</p>
+      body.innerHTML = `<div class="card"><h3>سجل التعديلات</h3><p class="mute sm">سجل بكل إضافة أو تعديل أو حذف، ومن قام به ووقته. لا يمكن تعديل هذا السجل من المنصة.</p>
         <input class="inp" id="lq" placeholder="ابحثي في السجل">
         <div id="lT"></div></div>`;
       const draw = () => {

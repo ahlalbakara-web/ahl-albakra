@@ -9,6 +9,21 @@ window.Auth = (() => {
   let token = ls(TK), user = null;
   try { user = JSON.parse(ls(UK) || 'null'); } catch (e) {}
   const ROLE = { admin: 'مشرفة', teacher: 'معلمة', student: 'طالبة' };
+  /* إعدادات الوصول محفوظة لكل حساب على هذا الجهاز */
+  const a11yKey = () => 'ab-a11y:' + (user ? user.id : 'guest');
+  const a11yGet = () => { try { return JSON.parse(ls(a11yKey()) || '{}'); } catch (e) { return {}; } };
+  function a11yApply() { const a = a11yGet(), h = document.documentElement; h.classList.toggle('a11y-large', !!a.large); h.classList.toggle('a11y-contrast', !!a.contrast); h.classList.toggle('a11y-motion', !!a.motion); }
+  function a11yForm() {
+    const a = a11yGet();
+    UI.modal(`<form id="a11yF" class="frm"><h3>إعدادات القراءة والوصول</h3><p class="mute">تُحفظ هذه الإعدادات لحسابك على هذا الجهاز وتظهر في كل مرة تسجلين فيها الدخول.</p>
+      <div class="a11y-list">
+      <label><input type="checkbox" id="aLarge" ${a.large ? 'checked' : ''}><span>خط كبير<small>تكبير النصوص والآيات والأزرار</small></span></label>
+      <label><input type="checkbox" id="aContrast" ${a.contrast ? 'checked' : ''}><span>تباين عالي<small>ألوان وحدود أوضح للقراءة</small></span></label>
+      <label><input type="checkbox" id="aMotion" ${a.motion ? 'checked' : ''}><span>تقليل الحركة<small>إيقاف الحركات والانتقالات</small></span></label></div>
+      <div class="row"><button class="btn pri">حفظ الإعدادات</button><button type="button" class="btn" id="aCancel">إلغاء</button></div></form>`);
+    $('#aCancel').onclick = UI.closeModal;
+    $('#a11yF').onsubmit = e => { e.preventDefault(); set(a11yKey(), JSON.stringify({ large: $('#aLarge').checked, contrast: $('#aContrast').checked, motion: $('#aMotion').checked })); a11yApply(); UI.closeModal(); if (window.App) App.toast('تم حفظ إعدادات القراءة'); };
+  }
   const waiting = [];
 
   /* طلبات الكتابة: مؤشر «جارٍ الحفظ» ومسح لوحة محفوظة قديمة حتى لا تظهر إحصائيات قبل الحفظ */
@@ -183,7 +198,7 @@ window.Auth = (() => {
     teacher: [['teach', 'حلقاتي', 'users'], ['certs', 'الشهادات', 'award']],
     admin: [['admin', 'الإدارة', 'shield'], ['teach', 'الحلقات', 'users'], ['reports', 'التقارير', 'chart'], ['certs', 'الشهادات', 'award']]
   };
-  function nav() {
+  function nav() { a11yApply();
     document.querySelectorAll('.acc-nav').forEach(n => n.remove());
     const sn = $('.side-nav'), role = user ? user.role : 'student', staff = !!user && role !== 'student';
     document.body.classList.toggle('staff', staff);
@@ -203,12 +218,12 @@ window.Auth = (() => {
     /* اسم المستخدمة ودورها تحت اسم المنصة مباشرة، وتحته تسجيل الخروج */
     $('.side .brand').insertAdjacentHTML('afterend', `<div class="me-box d-only acc-nav"><b>${esc(user.name)}</b><small>${ROLE[user.role] || ''}</small>
         <button type="button" class="me-out" data-acc="out">تسجيل الخروج</button>
-        <button type="button" class="linkbtn" data-acc="pw">تغيير كلمة المرور</button></div>`);
+        <button type="button" class="linkbtn" data-acc="a11y">إعدادات القراءة والوصول</button><button type="button" class="linkbtn" data-acc="pw">تغيير كلمة المرور</button></div>`);
   }
 
   /* شريط أعلى صفحات الحساب (مهم على الموبايل) */
   const bar = () => user ? `<div class="me-bar"><span>أهلًا، <b>${esc(user.name)}</b> <small>· ${ROLE[user.role] || ''}${demo ? ' · نسخة تجريبية' : ''}</small></span>
-    <span class="me-act"><button type="button" class="btn sm" data-acc="pw">تغيير كلمة المرور</button><button type="button" class="btn sm" data-acc="out">خروج</button></span></div>` : '';
+    <span class="me-act"><button type="button" class="btn sm" data-acc="a11y">إعدادات القراءة</button><button type="button" class="btn sm" data-acc="pw">تغيير كلمة المرور</button><button type="button" class="btn sm" data-acc="out">خروج</button></span></div>` : '';
 
   function changePw() {
     UI.modal(`<form id="cpw" class="frm" novalidate><h3>تغيير كلمة المرور</h3>
@@ -221,7 +236,7 @@ window.Auth = (() => {
       e.preventDefault();
       const er = $('#cErr'), fail = m => { er.textContent = m; er.hidden = false; };
       const a = $('#c1').value;
-      if (a.length < 4) return fail('كلمة المرور لازم تكون ٤ حروف أو أرقام على الأقل.');
+      if (a.length < 8) return fail('اختاري كلمة مرور من ٨ حروف أو أرقام على الأقل.');
       if (a !== $('#c2').value) return fail('الكلمتان غير متطابقتين.');
       const r = await call('changePassword', { old: $('#c0').value, password: a });
       if (!r.ok) return fail(r.error);
@@ -233,7 +248,7 @@ window.Auth = (() => {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-acc]'); if (!b) return;
     e.preventDefault();
-    if (b.dataset.acc === 'out') signOut(false); else changePw();
+    if (b.dataset.acc === 'out') signOut(false); else if (b.dataset.acc === 'a11y') a11yForm(); else changePw();
   });
 
   function start() {

@@ -106,7 +106,7 @@
     const parts = [['#home', { teacher: 'لوحتي', admin: 'لوحة الإدارة' }[role] || 'الرئيسية']];
     if (view === 'rubs') parts.push([null, NAMES.rubs]);
     else if (ACC.includes(view)) parts.push([null, view === 'teach' && Auth.user && Auth.user.role === 'teacher' ? 'حلقاتي' : NAMES[view]]);
-    else if (view !== 'home') { parts.push(['#rubs', 'الربع ' + R.ord]); parts.push([crumbExtra ? '#' + view : null, NAMES[view]]); if (crumbExtra) parts.push([null, crumbExtra]); }
+    else if (view !== 'home') { parts.push(['#rubs', 'الربع ' + R.ord]); if (crumbExtra) parts.push([null, crumbExtra]); }
     $('#crumbs').innerHTML = parts.map(([h, t], i) => h && i < parts.length - 1 ? `<a href="${h}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`).join('<i>‹</i>');
   }
 
@@ -206,4 +206,4 @@
 }
 
 /* تثبيت المنصة كتطبيق على الشاشة الرئيسية (يعمل على الرابط الرسمي؛ تتجاهله بيئات المعاينة) */
-if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js?v=14',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}).catch(() => {}); } catch (e) {} }
+if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js?v=15',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}).catch(() => {}); } catch (e) {} }
