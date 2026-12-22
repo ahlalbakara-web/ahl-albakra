@@ -20,7 +20,7 @@ window.Auth = (() => {
     savingEl.classList.toggle('on', savingN > 0);
     /* أمان: المؤشر لا يبقى عالقًا أبدًا لو انتهى طلب دون إشارة إغلاق */
     clearTimeout(savingT);
-    if (savingN > 0) savingT = setTimeout(() => { savingN = 0; savingEl.classList.remove('on'); }, 30000);
+    if (savingN > 0) savingT = setTimeout(() => { savingN = 0; savingEl.classList.remove('on'); }, 12000);
   }
   function savingClear() { savingN = 0; clearTimeout(savingT); if (savingEl) savingEl.classList.remove('on'); }
   async function call(action, data, opt) {
