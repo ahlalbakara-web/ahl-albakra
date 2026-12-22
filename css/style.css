@@ -913,3 +913,15 @@ body.staff .side-h.learn-h:empty{display:none}
 .pick-b:hover{background:#F6F9F3}
 .pick-b small{color:var(--mute)}
 body.staff:is([data-view=home],[data-view=teach],[data-view=admin],[data-view=certs],[data-view=reports]) .ctx-r{display:none}
+
+/* دفعة ١: عزل الأرقام، هيكل تحميل، مؤشر حفظ */
+.num,bdi{unicode-bidi:isolate}
+.vgrid button,.tile b,.kpis b,.stat b,.score,.ring i{unicode-bidi:isolate}
+.skel{padding:18px 4px;display:grid;gap:12px}
+.skel i{display:block;height:22px;border-radius:8px;background:linear-gradient(90deg,var(--green-s),#fff8,var(--green-s));background-size:200% 100%;animation:skel 1.2s infinite}
+.skel i:nth-child(2){width:72%}.skel i:nth-child(3){width:48%}
+@keyframes skel{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skel i{animation:none}}
+.saving{position:fixed;bottom:24px;inset-inline-start:24px;background:var(--ink);color:#fff;padding:8px 16px;border-radius:99px;font-size:16px;opacity:0;pointer-events:none;transition:.2s;z-index:61}
+.saving.on{opacity:1}
+button:disabled{opacity:.45;cursor:not-allowed}

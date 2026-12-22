@@ -9,7 +9,7 @@ window.GAS_BACKEND = function (env) {
    الإعداد لمرة واحدة: شغّلي الدالة setup من المحرر (انظري دليل الإعداد).
    ============================================================ */
 
-var VERSION = '1.6';
+var VERSION = '1.7';
 
 /* أوراق الجدول وأعمدتها (الصف الأول عناوين) */
 var SHEETS = {
@@ -38,7 +38,7 @@ function doGet() {
 }
 
 function handle(req) {
-  MEMO = {}; SHC = {};
+  MEMO = {}; SHC = {}; IDX = null;
   try {
     var a = String(req.action || '');
     if (a === 'login') return login(req);
@@ -85,13 +85,16 @@ function rows(name) {
 /* سرعة: ورقة التقدم فيها بيانات كل الطالبات (حتى ٢٢٥ ألف حرف لكل طالبة)،
    فلا نقرؤها كلها إلا عند الحاجة الفعلية. */
 function progOf(id) { /* صف طالبة واحدة فقط */
+  MEMO.progRows = MEMO.progRows || {};
+  if (MEMO.progRows[id]) return MEMO.progRows[id];
   if (MEMO.Progress) return MEMO.Progress.filter(function (x) { return x.userId === id; })[0];
   var s = sh('Progress'), n = s.getLastRow(); if (n < 2 || !id) return undefined;
   var c = s.getRange(2, 1, n - 1, 1).createTextFinder(String(id)).matchEntireCell(true).findNext();
   if (!c) return undefined;
   var v = s.getRange(c.getRow(), 1, 1, SHEETS.Progress.length).getValues()[0], o = { _r: c.getRow() };
   SHEETS.Progress.forEach(function (k, j) { o[k] = v[j] === undefined ? '' : v[j]; });
-  return o.userId === id ? o : undefined;
+  if (o.userId === id) { MEMO.progRows[id] = o; return o; }
+  return undefined;
 }
 function progSummaries() { /* الملخص وآخر نشاط فقط، بدون عمود البيانات الكبير */
   var out = {};
@@ -217,7 +220,7 @@ function uniqueCheck(users, o, selfId) {
 function validPw(pw) { pw = String(pw || ''); if (pw.length < 4) throw new Error('كلمة المرور لازم تكون ٤ حروف أو أرقام على الأقل.'); return pw; }
 
 /* الطلبات التي تكتب في الجدول تُنفّذ واحدًا واحدًا */
-var WRITES = { logout: 1, changePassword: 1, createUser: 1, updateUser: 1, resetPassword: 1, createGroup: 1, updateGroup: 1, setAttendance: 1, addHomework: 1, deleteHomework: 1, addNote: 1, deleteNote: 1, addRecord: 1, deleteRecord: 1, addCert: 1, deleteCert: 1 };
+var WRITES = { logout: 1, changePassword: 1, createUser: 1, updateUser: 1, resetPassword: 1, createGroup: 1, updateGroup: 1, setAttendance: 1, addHomework: 1, deleteHomework: 1, addNote: 1, deleteNote: 1, addRecord: 1, deleteRecord: 1, addCert: 1, deleteCert: 1, resetVerse: 1 };
 
 var API = {
   me: function (me) { return { ok: true, user: pub(me) }; },
@@ -459,7 +462,6 @@ var API = {
     need(me.role !== 'student' && canGroup(me, r.groupId));
     var g = rows('Groups').filter(function (x) { return x.id === r.groupId; })[0];
     var st = rows('Users').filter(function (u) { return u.role === 'student' && u.groupId === r.groupId && bool(u.active); });
-    if (st.length > 3) rows('Progress'); /* طالبات كثيرات: قراءة واحدة أسرع من بحث لكل طالبة */
     var t = rows('Users').filter(function (u) { return u.id === g.teacherId; })[0];
     return { ok: true, group: { id: g.id, name: g.name, teacher: t ? t.name : '' }, from: rng(r).from, to: rng(r).to,
       homework: rows('Homework').filter(function (h) { return h.groupId === g.id && inRange(dayOf(h.createdAt), rng(r)); }).map(hw),
@@ -499,7 +501,7 @@ var API = {
   /* تقرير كل الحلقات للمشرفة في فترة */
   allReport: function (me, r) {
     need(isAdmin(me)); var R = rng(r);
-    rows('Progress'); /* كل الطالبات: قراءة واحدة */
+    /* لا قراءة لجدول التقدم كله: صف كل طالبة يُقرأ وحده ويُحفظ في ذاكرة الطلب */
     var users = rows('Users');
     return { ok: true, from: R.from, to: R.to, groups: rows('Groups').filter(function (g) { return bool(g.active); }).map(function (g) {
       var t = users.filter(function (u) { return u.id === g.teacherId; })[0];
@@ -530,6 +532,21 @@ var API = {
     return { ok: true };
   },
 
+  /* إعادة ضبط حالة آية واحدة لطالبة (تصحيح احتساب خاطئ) — للمعلمة والمشرفة */
+  resetVerse: function (me, r) {
+    var u = rows('Users').filter(function (x) { return x.id === r.userId; })[0]; need(canUser(me, u));
+    var n = +r.verse; need(n >= 1 && n <= 286 && Math.floor(n) === n, 'رقم الآية من ١ إلى ٢٨٦.');
+    var p = progOf(u.id), data = p ? joinData(p) : null;
+    if (!p || !data || !data.verses || !data.verses[n]) return { ok: true, changed: false };
+    delete data.verses[n];
+    data._t = Date.now(); /* نسخة أحدث حتى يعتمدها جهاز الطالبة عند الدخول */
+    var s = JSON.stringify(data), o = p;
+    ['data', 'data2', 'data3', 'data4', 'data5'].forEach(function (k, i) { o[k] = s.slice(i * CHUNK, (i + 1) * CHUNK); });
+    o.summary = JSON.stringify(summarize(data)).slice(0, CHUNK); o.updatedAt = now();
+    put('Progress', o);
+    log(me, 'إعادة ضبط حالة آية', u.name, 'الآية ' + n);
+    return { ok: true, changed: true };
+  },
   audit: function (me, r) {
     need(isAdmin(me));
     var a = rows('Audit').reverse().slice(0, Math.min(+r.limit || 300, 1000));
@@ -537,16 +554,71 @@ var API = {
   }
 };
 
+/* حدود الأرباع العشرين (مطابقة js/data/baqarah-index.js) لحساب الملخص على الخادم */
+var RUBS = [[1,25],[26,43],[44,59],[60,74],[75,91],[92,105],[106,123],[124,141],[142,157],[158,176],[177,188],[189,202],[203,218],[219,232],[233,242],[243,252],[253,262],[263,271],[272,282],[283,286]];
+function verseStatus(data, n) {
+  var r = (data.verses || {})[n];
+  if (!r) return 'new';
+  if (r.flag || r.lastOk === false) return 'review';
+  var days = {}; (r.passes || []).forEach(function (d) { days[d] = 1; });
+  var k = Object.keys(days).length;
+  if (k >= 2) return 'master';
+  if (k >= 1) return 'saved';
+  if (r.reps || r.seen) return 'doing';
+  return 'new';
+}
+function summarize(data) {
+  var S = { saved: 0, master: 0, review: 0, doing: 0, total: 0, rubs: [], quizzes: (data.quizzes || []).slice(0, 5), last: '' };
+  RUBS.forEach(function (rb, i) {
+    var d = 0, m = 0, rv = 0, st = false;
+    for (var n = rb[0]; n <= rb[1]; n++) {
+      var x = verseStatus(data, n); S.total++;
+      if (x !== 'new') st = true;
+      if (x === 'saved' || x === 'master') d++;
+      if (x === 'master') m++;
+      if (x === 'review') rv++;
+      if (x === 'doing') S.doing++;
+    }
+    S.saved += d; S.master += m; S.review += rv;
+    if (st) S.rubs.push({ id: i + 1, done: d, master: m, review: rv, total: rb[1] - rb[0] + 1 });
+  });
+  Object.keys(data.verses || {}).forEach(function (n) { var v = data.verses[n]; if (v.last && v.last > S.last) S.last = v.last; });
+  (data.quizzes || []).forEach(function (q) { if (q.date && q.date > S.last) S.last = q.date; });
+  return S;
+}
+/* فهارس داخل الطلب الواحد: تُبنى مرة واحدة بدل إعادة مسح الجداول لكل طالبة/سجل */
+var IDX = null;
+function idx() {
+  if (IDX) return IDX;
+  var users = {}, groups = {}, recs = {}, atts = {}, notes = {}, hws = {}, gDays = {};
+  rows('Users').forEach(function (u) { users[u.id] = u; });
+  rows('Groups').forEach(function (g) { groups[g.id] = g; });
+  rows('Records').forEach(function (x) { (recs[x.userId] = recs[x.userId] || []).push(x); });
+  rows('Attendance').forEach(function (a) {
+    (atts[a.userId] = atts[a.userId] || []).push(a);
+    (gDays[a.groupId] = gDays[a.groupId] || {})[day(a.date)] = 1;
+  });
+  rows('Notes').forEach(function (n) { (notes[n.userId] = notes[n.userId] || []).push(n); });
+  rows('Homework').forEach(function (h) { (hws[h.groupId] = hws[h.groupId] || []).push(h); });
+  return IDX = { users: users, groups: groups, recs: recs, atts: atts, notes: notes, hws: hws, gDays: gDays, prog: {} };
+}
+function userName(id) { var u = idx().users[id]; return u ? u.name : ''; }
+/* بيانات تقدم طالبة محللة مرة واحدة في الطلب (لا إعادة قراءة/تحليل لكل تقرير) */
+function progParsed(id) {
+  var c = idx().prog;
+  if (c[id]) return c[id];
+  var p = progOf(id);
+  return c[id] = { row: p, data: p ? joinData(p) : null, sum: p && p.summary ? JSON.parse(p.summary) : null };
+}
 function joinData(p) {
   var s = [p.data, p.data2, p.data3, p.data4, p.data5].map(function (x) { return x === undefined || x === null ? '' : String(x); }).join('');
   if (!s) return null;
   try { return JSON.parse(s); } catch (e) { return null; }
 }
 var KIND_AR = { 'new': 'حفظ جديد', review: 'مراجعة', before: 'محفوظ قبل المنصة' };
-function rec(x) { var t = rows('Users').filter(function (u) { return u.id === x.by; })[0]; return { id: x.id, date: day(x.date), from: +x.from, to: +x.to, kind: x.kind, note: x.note, by: t ? t.name : '' }; }
+function rec(x) { return { id: x.id, date: day(x.date), from: +x.from, to: +x.to, kind: x.kind, note: x.note, by: userName(x.by) }; }
 function cert(c) {
-  var t = rows('Users').filter(function (u) { return u.id === c.by; })[0], s = rows('Users').filter(function (u) { return u.id === c.userId; })[0];
-  return { id: c.id, no: c.no, date: day(c.date), title: c.title, reason: c.reason, by: t ? t.name : '', student: s ? s.name : '' };
+  return { id: c.id, no: c.no, date: day(c.date), title: c.title, reason: c.reason, by: userName(c.by), student: userName(c.userId) };
 }
 function dayOf(iso) { if (!iso) return ''; if (iso instanceof Date) return day(iso); var s = String(iso); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; var d = new Date(s); return isNaN(d) ? s.slice(0, 10) : Utilities.formatDate(d, 'Asia/Kuwait', 'yyyy-MM-dd'); }
 function rng(r) {
@@ -558,28 +630,27 @@ function inRange(d, R) { return !!d && d >= R.from && d <= R.to; }
 /* تقرير طالبة في فترة: كل رقم محسوب من سجل موجود (اختبارات المنصة، سجل التسميع، الحضور، الملاحظات، الواجبات) */
 function studentReport(u, from, to) {
   var R = rng({ from: from, to: to });
-  var p = progOf(u.id), data = p ? joinData(p) : null;
-  var sum = p && p.summary ? JSON.parse(p.summary) : null;
+  var pp = progParsed(u.id), data = pp.data, sum = pp.sum;
   var platNew = [], quizzes = [], since = '';
   if (data) {
     Object.keys(data.verses || {}).forEach(function (n) { var v = data.verses[n], f = v.first || (v.passes || [])[0]; if (f && (!since || f < since)) since = f; if (inRange(f, R)) platNew.push(+n); });
     quizzes = (data.quizzes || []).filter(function (q) { return inRange(q.date, R); });
   }
-  var recs = rows('Records').filter(function (x) { return x.userId === u.id; }).map(rec);
+  var recs = (idx().recs[u.id] || []).map(rec);
   var inR = recs.filter(function (x) { return inRange(x.date, R); });
   var setOf = function (list) { var s = {}; list.forEach(function (x) { for (var n = x.from; n <= x.to; n++) s[n] = 1; }); return s; };
   var tNew = setOf(inR.filter(function (x) { return x.kind === 'new'; })), allNew = {};
   Object.keys(tNew).forEach(function (n) { allNew[n] = 1; }); platNew.forEach(function (n) { allNew[n] = 1; });
   var before = setOf(recs.filter(function (x) { return x.kind === 'before'; }));
   var rev = setOf(inR.filter(function (x) { return x.kind === 'review'; }));
-  var att = rows('Attendance').filter(function (a) { return a.userId === u.id && inRange(day(a.date), R); });
+  var att = (idx().atts[u.id] || []).filter(function (a) { return inRange(day(a.date), R); });
   var ac = { 'حاضرة': 0, 'متأخرة': 0, 'غائبة': 0, 'معتذرة': 0 }; att.forEach(function (a) { if (ac[a.status] !== undefined) ac[a.status]++; });
-  var notes = rows('Notes').filter(function (n) { return n.userId === u.id && inRange(dayOf(n.date), R); }).map(note);
-  var hwk = rows('Homework').filter(function (h) { return h.groupId === u.groupId && inRange(dayOf(h.createdAt), R); }).map(hw);
-  var g = rows('Groups').filter(function (x) { return x.id === u.groupId; })[0];
+  var notes = (idx().notes[u.id] || []).filter(function (n) { return inRange(dayOf(n.date), R); }).map(note);
+  var hwk = (idx().hws[u.groupId] || []).filter(function (h) { return inRange(dayOf(h.createdAt), R); }).map(hw);
+  var g = idx().groups[u.groupId];
   /* رقم الحلقة = عدد أيام الحضور المسجّلة للحلقة حتى نهاية الفترة (من السجل الفعلي فقط) */
-  var gDays = {}; rows('Attendance').forEach(function (a) { if (a.groupId === u.groupId) { var d = day(a.date); if (!R.to || d <= R.to) gDays[d] = 1; } });
-  var allHw = rows('Homework').filter(function (h) { return h.groupId === u.groupId && (!R.to || dayOf(h.createdAt) <= R.to); }).map(hw);
+  var gDays = {}; Object.keys(idx().gDays[u.groupId] || {}).forEach(function (d) { if (!R.to || d <= R.to) gDays[d] = 1; });
+  var allHw = (idx().hws[u.groupId] || []).filter(function (h) { return !R.to || dayOf(h.createdAt) <= R.to; }).map(hw);
   var qOk = quizzes.reduce(function (s, q) { return s + (+q.ok || 0); }, 0), qT = quizzes.reduce(function (s, q) { return s + (+q.total || 0); }, 0);
   return {
     user: { id: u.id, name: u.name, phone: u.phone ? String(u.phone).replace(/^'/, '') : '' },
@@ -595,12 +666,11 @@ function studentReport(u, from, to) {
     trackingSince: recs.map(function (x) { return x.date; }).concat(since ? [since] : []).sort()[0] || ''
   };
 }
-function groupName(id) { var g = rows('Groups').filter(function (x) { return x.id === id; })[0]; return g ? g.name : '—'; }
+function groupName(id) { var g = idx().groups[id]; return g ? g.name : '—'; }
 function day(d) { if (d instanceof Date) return Utilities.formatDate(d, 'Asia/Kuwait', 'yyyy-MM-dd'); return String(d).slice(0, 10); }
 function hw(h) { return { id: h.id, text: h.text, due: h.due ? day(h.due) : '', createdAt: h.createdAt }; }
 function note(n) {
-  var t = rows('Users').filter(function (u) { return u.id === n.teacherId; })[0];
-  return { id: n.id, date: n.date, note: n.note, grade: String(n.grade), by: t ? t.name : '' };
+  return { id: n.id, date: n.date, note: n.note, grade: String(n.grade), by: userName(n.teacherId) };
 }
 
 /* ============================================================

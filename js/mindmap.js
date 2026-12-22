@@ -68,11 +68,11 @@
     M.branches.forEach((b, i) => {
       const P = pos[i], dim = focus >= 0 && focus !== i ? 'dim' : '';
       html += `<div class="node br ${dim}" data-b="${i}" style="left:${P.x}px;top:${P.y}px;background:${COL[b.c]};border-color:${COL[b.c]}">
-        ${icon(b.ic, '#fff')}<span>${esc(b.t)}<small>الآيات ${ar(b.v[0])}${b.v[1] !== b.v[0] ? '–' + ar(b.v[1]) : ''}</small></span></div>`;
+        ${icon(b.ic, '#fff')}<span>${esc(b.t)}<small>الآيات ${b.v[1] !== b.v[0] ? UI.rng(b.v[0], b.v[1]) : ar(b.v[0])}</small></span></div>`;
       if (kidsShown(i)) b.kids.forEach((k, j) => {
         const key = i + '-' + j;
         const hid = (mode === 'recall' && !revealed[key]) || (mode === 'test' && testHidden[key] && !revealed[key]);
-        html += `<div class="node kid ${hid ? 'qz' : ''} ${dim}" data-k="${key}" style="left:${P.kids[j].x}px;top:${P.kids[j].y}px;border-color:${COL[b.c]}">${hid ? '؟ ' : ''}${UI.qf(k.t)}<small>${k.v.length > 1 && k.v[0] !== k.v[k.v.length - 1] ? 'الآيات' : 'آية'} ${ar(k.v[0])}${k.v.length > 1 && k.v[0] !== k.v[k.v.length - 1] ? '–' + ar(k.v[k.v.length - 1]) : ''}</small></div>`;
+        html += `<div class="node kid ${hid ? 'qz' : ''} ${dim}" data-k="${key}" style="left:${P.kids[j].x}px;top:${P.kids[j].y}px;border-color:${COL[b.c]}">${hid ? '؟ ' : ''}${UI.qf(k.t)}<small>${k.v.length > 1 && k.v[0] !== k.v[k.v.length - 1] ? 'الآيات' : 'آية'} ${k.v.length > 1 && k.v[0] !== k.v[k.v.length - 1] ? UI.rng(k.v[0], k.v[k.v.length - 1]) : ar(k.v[0])}</small></div>`;
       });
     });
     stage.style.width = W + 'px'; stage.style.height = H + 'px';
@@ -195,9 +195,9 @@
       const b = M.branches[i];
       const prev = M.branches[i - 1], next = M.branches[i + 1];
       panel.innerHTML = `<div class="card" style="border-top:5px solid ${COL[b.c]}">
-        <h3>${esc(b.t)} · الآيات ${ar(b.v[0])}${b.v[1] !== b.v[0] ? '–' + ar(b.v[1]) : ''}</h3>
+        <h3>${esc(b.t)} · الآيات ${b.v[1] !== b.v[0] ? UI.rng(b.v[0], b.v[1]) : ar(b.v[0])}</h3>
         <div class="legend-v">${verseChips(b.v[0], b.v[1])}</div>
-        <ul>${b.kids.map(k => `<li>${UI.qf(k.t)} <span class="mute">(آية ${k.v.map(ar).join('–')})</span></li>`).join('')}</ul>
+        <ul>${b.kids.map(k => `<li>${UI.qf(k.t)} <span class="mute">(آية <bdi class="num">${k.v.map(ar).join('–')}</bdi>)</span></li>`).join('')}</ul>
         <div class="row">${prev ? `<button class="btn sm" data-nb="${i - 1}">→ ${esc(prev.t)}</button>` : ''}${next ? `<button class="btn sm" data-nb="${i + 1}">${esc(next.t)} ←</button>` : ''}</div></div>`;
       bind();
       $$('[data-nb]', panel).forEach(x => x.onclick = () => { focus = +x.dataset.nb; open[focus] = true; sel = ['b', focus]; Views.map(el, {}); });

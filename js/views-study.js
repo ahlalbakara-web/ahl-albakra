@@ -91,7 +91,7 @@
       <h2>المراجعة والتقدم</h2>
       ${fresh ? `<div class="card empty"><h3>لم تبدئي هذا الربع بعد</h3><p>ابدئي بحفظ أول آية، وهنا ستظهر أرقام تقدمك ومراجعتك أولًا بأول.</p><button class="btn pri" id="st0">ابدئي الحفظ من الآية ${ar(App.rub.from)}</button></div>` : `
       <div class="stats" style="margin-top:12px">
-        <div class="stat"><b>${ar(r.pct)}٪</b>نسبة الإنجاز</div>
+        <div class="stat"><b>${UI.pct(r.pct)}</b>نسبة الإنجاز</div>
         <div class="stat"><b>${ar(r.done)}</b>آية محفوظة بالاختبار</div>
         <div class="stat"><b>${ar(r.master)}</b>آية متقنة</div>
         <div class="stat"><b>${ar(toRev.length)}</b>آية للمراجعة</div>
@@ -144,14 +144,14 @@
       <div class="stats">
         <div class="stat"><b>${ar(done)}</b>آية محفوظة بالاختبار من ${ar(tot)}</div>
         <div class="stat"><b>${ar(master)}</b>آية متقنة</div>
-        <div class="stat"><b>${ar(Math.round(done / tot * 100))}٪</b>من السورة</div>
+        <div class="stat"><b>${UI.pct(Math.round(done / tot * 100))}</b>من السورة</div>
       </div>`}
       <div class="rubgrid">${App.index.rubs.map(r => {
         const st = App.rubStatus(r.id), c = App.content(r.id), cur = r.id === App.rub.id;
         return `<button class="rubcard ${cur ? 'cur' : ''}" data-r="${r.id}">
-          <span class="rc-h"><b>الربع ${App.ORD[r.id - 1]}</b><span class="ring sm" style="--p:${st.pct}"><i>${ar(st.pct)}٪</i></span></span>
+          <span class="rc-h"><b>الربع ${App.ORD[r.id - 1]}</b><span class="ring sm" style="--p:${st.pct}"><i>${UI.pct(st.pct)}</i></span></span>
           <span class="qq">﴿${esc(App.verse(r.from).w.slice(0, 3).join(' '))}﴾</span>
-          <span class="mute">الآيات ${ar(r.from)}–${ar(r.to)} · صفحة ${ar(r.pages[0])}${r.pages.length > 1 ? '–' + ar(r.pages[r.pages.length - 1]) : ''}</span>
+          <span class="mute">الآيات ${UI.rng(r.from, r.to)} · صفحة ${r.pages.length > 1 ? UI.rng(r.pages[0], r.pages[r.pages.length - 1]) : ar(r.pages[0])}</span>
           <span class="row" style="gap:6px">${c ? '<span class="st st-saved">مادة التثبيت متاحة</span>' : '<span class="st st-new">مادة التثبيت لم تُرفع بعد</span>'}${cur ? '<span class="st st-doing">الربع الحالي</span>' : ''}</span>
           ${r.cont ? `<span class="mute" style="font-size:15px">${esc(r.cont)}</span>` : ''}
         </button>`; }).join('')}</div>`;

@@ -1,6 +1,6 @@
 /* الاختبارات والتدريبات: إكمال الآية، بداية الآية التالية، ترتيب الآيات، الربط، اختبار الربع، مراجعة الأخطاء */
 {
-  const { $, $$, esc, ar, rich, shuffle } = UI;
+  const { $, $$, esc, ar, pct, rich, shuffle } = UI;
   window.Views = window.Views || {};
   let scope = 0;
   document.addEventListener('rub:change', () => { scope = 0; });
@@ -22,25 +22,25 @@
       const w = App.verse(n).w; if (w.length < 4) return null;
       const cut = Math.ceil(w.length / 2), right = w.slice(cut).join(' ');
       const pool = App.verses.filter(v => v.n !== n && v.w.length >= 4).map(v => v.w.slice(Math.ceil(v.w.length / 2)).join(' '));
-      return { kind: 'complete', key: n, v: [n], qr: true, title: T.complete, prompt: `أكملي الآية ${ar(n)}:`, quote: w.slice(0, cut).join(' ') + ' …', a: right, o: opts(right, pool) };
+      return { kind: 'complete', key: n, v: [n], c: [n], qr: true, title: T.complete, prompt: `أكملي الآية ${ar(n)}:`, quote: w.slice(0, cut).join(' ') + ' …', a: right, o: opts(right, pool) };
     },
     next(n) {
       if (n >= App.all.length) return null;
       const w = App.verse(n).w, right = head(n + 1, 3);
       const pool = App.verses.filter(v => v.n !== n + 1 && v.n !== 1).map(v => head(v.n, 3));
-      return { kind: 'next', key: n, v: [n, n + 1], qr: true, title: T.next, prompt: `هذه نهاية الآية ${ar(n)}، فبمَ تبدأ الآية التالية؟`, quote: '… ' + w.slice(-4).join(' '), a: right, o: opts(right, pool) };
+      return { kind: 'next', key: n, v: [n, n + 1], c: [n], qr: true, title: T.next, prompt: `هذه نهاية الآية ${ar(n)}، فبمَ تبدأ الآية التالية؟`, quote: '… ' + w.slice(-4).join(' '), a: right, o: opts(right, pool) };
     },
     link(key) {
       /* المفتاح «رقم الربع-رقم السؤال»؛ الأرقام المجردة من الإصدار الأول تعني الربع الأول */
       const [rid, i] = typeof key === 'number' ? [1, key] : String(key).includes('-') ? String(key).split('-').map(Number) : [App.rub.id, +key];
       const c = App.content(rid), q = c && c.linkQs[i]; if (!q) return null;
-      return { kind: 'link', key: rid + '-' + i, v: q.v, u: q.u, title: T.link, prompt: q.q, a: q.a, o: shuffle([q.a, ...q.o]) };
+      return { kind: 'link', key: rid + '-' + i, v: q.v, c: q.v.slice(0, 1), u: q.u, title: T.link, prompt: q.q, a: q.a, o: shuffle([q.a, ...q.o]) };
     },
     order(sc) {
       const vs = inScope(sc); if (vs.length < 3) return null;
       const k = Math.min(5, vs.length), st = Math.floor(Math.random() * (vs.length - k + 1));
       const seq = vs.slice(st, st + k).map(v => v.n);
-      return { kind: 'order', key: seq.join(','), v: seq, title: T.order, prompt: 'رتّبي بدايات الآيات حسب ترتيبها في المصحف (اضغطي عليها بالترتيب):', seq, a: seq.map(n => ar(n) + ': ' + head(n, 3)).join(' ← ') };
+      return { kind: 'order', key: seq.join(','), v: seq, c: [], title: T.order, prompt: 'رتّبي بدايات الآيات حسب ترتيبها في المصحف (اضغطي عليها بالترتيب):', seq, a: seq.map(n => ar(n) + ': ' + head(n, 3)).join(' ← ') };
     }
   };
 
@@ -138,8 +138,11 @@
       draw();
     }
     function done(q, good) {
-      if (good) ok++; else q.v.forEach(n => wrong.add(n));
-      Store.result(q.v, good, { id: q.kind + ':' + q.key, kind: q.kind, key: q.key, type: q.title, q: (q.prompt + ' ' + (q.quote || '')).trim(), a: q.a, v: q.v });
+      /* الاحتساب على الآية المختبرة فعليًا فقط: اختبار آية واحدة لا يغيّر حالة غيرها،
+         وترتيب الآيات تدريب لا يثبت الحفظ فلا يُحتسب */
+      const credit = type === 'verse' ? [p.verse] : (q.c || q.v);
+      if (good) ok++; else credit.forEach(n => wrong.add(n));
+      Store.result(credit, good, { id: q.kind + ':' + q.key, kind: q.kind, key: q.key, type: q.title, q: (q.prompt + ' ' + (q.quote || '')).trim(), a: q.a, v: credit });
       App.refresh();
       const u = q.u ? App.unit(q.u) : App.unitsFor(q.v[q.v.length - 1])[0];
       $('#fb', el).innerHTML = `<div class="fb ${good ? 'ok' : 'no'}"><b>${good ? 'إجابة صحيحة، أحسنتِ!' : 'ليست صحيحة.'}</b>${good ? '' : ` الصواب: <span class="${q.qr ? 'qq' : ''}">${esc(q.a)}</span>`}</div>
@@ -155,7 +158,7 @@
     }
     function end() {
       Store.quiz({ name, ok, total: qs.length });
-      const pct = Math.round(ok / qs.length * 100), W = [...wrong].sort((a, b) => a - b);
+      const pc = Math.round(ok / qs.length * 100), W = [...wrong].sort((a, b) => a - b);
       const R = App.rub, nextRub = R.id < 20 ? R.id + 1 : 0;
       /* الخطوة التالية حسب النتيجة الفعلية */
       let nextHtml;
@@ -171,9 +174,9 @@
           <div class="row" style="justify-content:center"><button class="btn pri" id="toRub">اختبار الربع الشامل</button></div>`;
       else nextHtml = '<h3>أتممتِ آخر ربع في السورة بلا أخطاء، بارك الله فيكِ.</h3>';
       el.innerHTML = `<div class="card qbox" style="text-align:center;margin-top:24px">
-        <p class="score">${ar(pct)}٪</p>
+        <p class="score">${pct(pc)}</p>
         <p style="font-size:22px">${ar(ok)} إجابة صحيحة من ${ar(qs.length)}</p>
-        <p>${pct >= 80 ? 'ممتاز! استمري على المراجعة حتى يثبت الحفظ.' : 'راجعي الآيات التي أخطأتِ فيها، ثم أعيدي الاختبار.'}</p>
+        <p>${pc >= 80 ? 'ممتاز! استمري على المراجعة حتى يثبت الحفظ.' : 'راجعي الآيات التي أخطأتِ فيها، ثم أعيدي الاختبار.'}</p>
         <div class="qnext">${nextHtml}</div>
         <div class="row" style="justify-content:center">
           <button class="btn" id="again">أعيدي الاختبار</button>

@@ -4,11 +4,19 @@ window.UI = (() => {
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+  /* عزل الأرقام والنطاقات والنسب والتواريخ عن اتجاه النص حتى لا تنعكس في الصفحات العربية */
+  const num = n => `<bdi class="num">${ar(n)}</bdi>`;
+  const pct = n => `<bdi class="num">${ar(n)}٪</bdi>`;
+  const rng = (a, b) => `<bdi class="num">${ar(a)}–${ar(b)}</bdi>`;
+  const MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const dateAr = s => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return (d && MON[m - 1]) ? `<bdi class="num">${ar(d)} ${MON[m - 1]} ${ar(y)}</bdi>` : esc(s); };
+  /* هيكل تحميل يحافظ على شكل الصفحة بدل صفحة فارغة */
+  const skel = () => '<div class="skel" role="status" aria-label="جارٍ التحميل"><i></i><i></i><i></i><span class="sr">جارٍ التحميل…</span></div>';
   /* يلوّن الاقتباسات القرآنية ﴿...﴾ داخل نصوص الشرح */
   const rich = s => esc(s).replace(/﴿([^﴾]*)﴾/g, '<span class="qq">﴿$1﴾</span>');
   /* كلمات الرسم العثماني تُعرض بخط المصحف دائمًا، وإلا تتقطع حروفها في خطوط الواجهة */
   const UTH = /[\u0610-\u061A\u064B-\u065F\u0670\u0671\u06CC\u06D6-\u06ED\u08D3-\u08FF]/;
-  const qf = s => esc(s).replace(/[^\s«»()\[\]،:؛]+/g, w => UTH.test(w) ? `<span class="qw">${w}</span>` : w).replace(/<\/span>(\s+)<span class="qw">/g, '$1');
+  const qf = s => esc(s).replace(/[^\s«»()\[\]،:؛]+/g, w => UTH.test(w) ? `<span class="qw">${w}</span>` : w).replace(/<\/span>(\s+)<span class="qw">/g, '$1').replace(/[٠-٩]+(?:[–\/-][٠-٩]+)*/g, m => `<bdi class="num">${m}</bdi>`);
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   const ST = { new: 'لم تبدأ', doing: 'قيد الحفظ', review: 'تحتاج مراجعة', saved: 'محفوظة', master: 'متقنة' };
@@ -105,8 +113,8 @@ window.UI = (() => {
   /* حجم خط القراءة (التفسير ونص الآيات والاختبارات)، يُحفظ على الجهاز */
   const FS = 'ahl-albaqarah-fs', FSV = [0.9, 1, 1.15, 1.3, 1.45];
   let fs = 1; try { fs = +localStorage.getItem(FS) || 1; } catch (e) {}
-  const applyFs = () => { document.documentElement.style.setProperty('--fz', fs); document.querySelectorAll('.fsz b').forEach(b => b.textContent = ar(Math.round(fs * 100)) + '٪'); document.querySelectorAll('.fsz [data-fs]').forEach(b => b.disabled = +b.dataset.fs > 0 ? fs >= FSV[FSV.length - 1] : fs <= FSV[0]); };
-  const fsCtl = () => `<div class="fsz no-print" role="group" aria-label="حجم خط القراءة"><span>حجم الخط</span><button class="btn sm" data-fs="-1" aria-label="تصغير الخط">أ−</button><b>${ar(Math.round(fs * 100))}٪</b><button class="btn sm" data-fs="1" aria-label="تكبير الخط">أ+</button></div>`;
+  const applyFs = () => { document.documentElement.style.setProperty('--fz', fs); document.querySelectorAll('.fsz b').forEach(b => b.innerHTML = pct(Math.round(fs * 100))); document.querySelectorAll('.fsz [data-fs]').forEach(b => b.disabled = +b.dataset.fs > 0 ? fs >= FSV[FSV.length - 1] : fs <= FSV[0]); };
+  const fsCtl = () => `<div class="fsz no-print" role="group" aria-label="حجم خط القراءة"><span>حجم الخط</span><button class="btn sm" data-fs="-1" aria-label="تصغير الخط">أ−</button><b>${pct(Math.round(fs * 100))}</b><button class="btn sm" data-fs="1" aria-label="تكبير الخط">أ+</button></div>`;
   document.addEventListener('click', e => {
     const b = e.target.closest('.fsz [data-fs]'); if (!b) return;
     let i = FSV.indexOf(fs); if (i < 0) i = 1;
@@ -122,7 +130,7 @@ window.UI = (() => {
     if (!d) return '';
     const [y, m, dd] = d.split('-').map(Number), t = new Date(), a = Date.UTC(y, m - 1, dd), b = Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
     const n = Math.round((b - a) / 864e5);
-    return n <= 0 ? 'اليوم' : n === 1 ? 'أمس' : n === 2 ? 'منذ يومين' : n <= 10 ? 'منذ ' + ar(n) + ' أيام' : n <= 30 ? 'منذ ' + ar(n) + ' يومًا' : ar(dd) + '/' + ar(m) + '/' + ar(y);
+    return n <= 0 ? 'اليوم' : n === 1 ? 'أمس' : n === 2 ? 'منذ يومين' : n <= 10 ? 'منذ ' + ar(n) + ' أيام' : n <= 30 ? 'منذ ' + ar(n) + ' يومًا' : dateAr(d);
   };
 
   /* سحب أفقي باللمس: يمينًا للتالي ويسارًا للسابق (اتجاه تقليب المصحف) */
@@ -174,7 +182,7 @@ window.UI = (() => {
   /* الأقسام تعيد رسم أجزاء منها، فنحوّل أي قائمة جديدة تلقائيًا */
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.tagName === 'SELECT') dropdown(n); else if (n.querySelector) n.querySelectorAll('select').forEach(dropdown); } }))).observe(document.body, { childList: true, subtree: true });
 
-  return { $, $$, esc, qf, ar, rich, shuffle, ST, KIND, stBadge, icon, modal, closeModal, play, stop, playSeq, pause, resume, toggle, playing, enhance, dropdown, audioUrl: url, fsCtl, swipe, hint, ago, set onAudio(f) { onAudio = f; } };
+  return { $, $$, esc, qf, ar, num, pct, rng, dateAr, skel, rich, shuffle, ST, KIND, stBadge, icon, modal, closeModal, play, stop, playSeq, pause, resume, toggle, playing, enhance, dropdown, audioUrl: url, fsCtl, swipe, hint, ago, set onAudio(f) { onAudio = f; } };
 })();
 /* أيقونات الشريط الجانبي وبطاقات الأقسام */
 document.querySelectorAll('.ic[data-ic]').forEach(e => { e.innerHTML = UI.icon(e.dataset.ic); });

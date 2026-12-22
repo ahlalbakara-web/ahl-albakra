@@ -1,6 +1,6 @@
 /* التطبيق: اختيار الربع، والتوجيه بين الأقسام، وربط البيانات بالواجهة */
 {
-  const { $, $$, ar, esc } = UI;
+  const { $, $$, ar, pct, esc } = UI;
   const ALL = window.BAQ_VERSES, IDX = window.BAQ, CONTENT = window.RUB_CONTENT || {};
   const ORD = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر',
     'الحادي عشر', 'الثاني عشر', 'الثالث عشر', 'الرابع عشر', 'الخامس عشر', 'السادس عشر', 'السابع عشر', 'الثامن عشر', 'التاسع عشر', 'العشرون'];
@@ -12,8 +12,8 @@
     const pages = IDX.pages.filter(p => p.to >= r.from && p.from <= r.to).map(p => {
       const from = Math.max(p.from, r.from), to = Math.min(p.to, r.to);
       let note = '';
-      if (p.from < r.from) note = `أول هذه الصفحة (${p.from === r.from - 1 ? 'الآية ' + ar(p.from) : 'الآيات ' + ar(p.from) + '–' + ar(r.from - 1)}) من الربع السابق؛ يبدأ هذا الربع بعد علامة نهاية الربع بالآية ${ar(r.from)}.`;
-      if (p.to > r.to) note = `من هذه الصفحة ${from === to ? 'الآية ' + ar(from) + ' فقط تتبع' : 'الآيات ' + ar(from) + '–' + ar(to) + ' تتبع'} هذا الربع؛ ينتهي الربع عند علامة نهاية الربع، ويبدأ بعدها الربع ${ORD[id] || ''}.`;
+      if (p.from < r.from) note = `أول هذه الصفحة (${p.from === r.from - 1 ? 'الآية ' + ar(p.from) : 'الآيات ' + UI.rng(p.from, r.from - 1)}) من الربع السابق؛ يبدأ هذا الربع بعد علامة نهاية الربع بالآية ${ar(r.from)}.`;
+      if (p.to > r.to) note = `من هذه الصفحة ${from === to ? 'الآية ' + ar(from) + ' فقط تتبع' : 'الآيات ' + UI.rng(from, to) + ' تتبع'} هذا الربع؛ ينتهي الربع عند علامة نهاية الربع، ويبدأ بعدها الربع ${ORD[id] || ''}.`;
       return { n: p.n, img: p.img, from, to, pFrom: p.from, pTo: p.to, note };
     });
     if (r.cont) pages[pages.length - 1].note = r.cont + '، فلا تظهر له علامة نهاية في سورة البقرة.';
@@ -100,7 +100,7 @@
     $('#ring').style.setProperty('--p', r.pct);
     /* أقسام تعتمد على مادة التثبيت: باهتة ومكتوب عليها «قريبًا» حتى تُرفع مادة الربع */
     $$('[data-nav=tathbeet],[data-nav=map],#tabs [data-v=tathbeet],#tabs [data-v=map]').forEach(a => { a.classList.toggle('nc', !R.hasContent); if (R.hasContent) a.removeAttribute('aria-disabled'); else a.setAttribute('aria-disabled', 'true'); });
-    $('#ringTxt').textContent = ar(r.pct) + '٪';
+    $('#ringTxt').innerHTML = pct(r.pct);
     $('#pill').title = r.started ? `${ar(r.done)} من ${ar(r.total)} آية محفوظة بالاختبار · ${ar(r.master)} متقنة` : 'لم تبدئي هذا الربع بعد';
     const role = window.Auth && Auth.user ? Auth.user.role : 'student';
     const parts = [['#home', { teacher: 'لوحتي', admin: 'لوحة الإدارة' }[role] || 'الرئيسية']];

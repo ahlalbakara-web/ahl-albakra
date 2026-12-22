@@ -1,6 +1,6 @@
 /* الرئيسية: أين وصلتِ، وماذا تفعلين الآن، وخطوات الحفظ بالترتيب */
 {
-  const { $, $$, esc, ar, icon } = UI;
+  const { $, $$, esc, ar, pct, rng, icon } = UI;
   window.Views = window.Views || {};
 
   const STEPS = [
@@ -49,11 +49,11 @@
 
     el.innerHTML = `
       <section class="welcome">
-        <div class="ring" style="--p:${r.pct}"><i>${ar(r.pct)}٪</i></div>
+        <div class="ring" style="--p:${r.pct}"><i>${pct(r.pct)}</i></div>
         <div class="w-t">
           <p class="eyebrow">ربعك الحالي</p>
           <h1>${esc(R.title)}</h1>
-          <p class="meta">${R.nick ? esc(R.nick) + ' · ' : ''}يبدأ بـ <span class="qq">﴿${esc(R.opening)}﴾</span> · الآيات ${ar(R.from)}–${ar(R.to)} · الصفحات ${ar(R.pages[0].n)}${R.pages.length > 1 ? '–' + ar(R.pages[R.pages.length - 1].n) : ''}</p>
+          <p class="meta">${R.nick ? esc(R.nick) + ' · ' : ''}يبدأ بـ <span class="qq">﴿${esc(R.opening)}﴾</span> · الآيات ${rng(R.from, R.to)} · الصفحات ${R.pages.length > 1 ? rng(R.pages[0].n, R.pages[R.pages.length - 1].n) : ar(R.pages[0].n)}</p>
           <p class="hero-p">${r.started ? `${ar(r.done)} من ${ar(r.total)} آية محفوظة بالاختبار · ${ar(r.master)} متقنة${need ? ` · ${ar(need)} تحتاج مراجعة` : ''}` : `${ar(r.total)} آية في هذا الربع، ابدئي من الخطوة الأولى.`}</p>
           <div class="row">
             ${cont ? `<button class="btn pri" id="cont">${icon('play')} أكملي من حيث توقفتِ: ${esc(contTxt)}</button>` : `<button class="btn pri" id="start">${icon('play')} ابدئي الحفظ من الآية ${ar(R.from)}</button>`}

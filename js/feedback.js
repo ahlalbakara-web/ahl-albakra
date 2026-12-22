@@ -43,10 +43,12 @@ window.Feedback = (() => {
       <div class="stars" role="radiogroup" aria-label="التقييم">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-s="${n}" role="radio" aria-checked="false" aria-label="${n} من ٥">★</button>`).join('')}</div>
       <label class="fb-l">ما الذي أعجبكِ؟<textarea id="fbLike" rows="3"></textarea></label>
       <label class="fb-l">ما الذي يحتاج تحسينًا؟<textarea id="fbFix" rows="3"></textarea></label>
-      <div class="row"><button class="btn pri" id="fbSend">إرسال</button><button class="btn" id="fbCancel">إلغاء</button></div>
+      <div class="row"><button class="btn pri" id="fbSend" disabled>إرسال</button><button class="btn" id="fbCancel">إلغاء</button></div>
     </div>`);
     const box = $('#fbBox');
-    $$('[data-s]', box).forEach(b => b.onclick = () => { stars = +b.dataset.s; $$('[data-s]', box).forEach(x => { const on = +x.dataset.s <= stars; x.classList.toggle('on', on); x.setAttribute('aria-checked', +x.dataset.s === stars); }); });
+    const fbValid = () => { $('#fbSend', box).disabled = !(stars || $('#fbLike', box).value.trim() || $('#fbFix', box).value.trim()); };
+    ['#fbLike', '#fbFix'].forEach(q => $(q, box).addEventListener('input', fbValid));
+    $$('[data-s]', box).forEach(b => b.onclick = () => { stars = +b.dataset.s; fbValid(); $$('[data-s]', box).forEach(x => { const on = +x.dataset.s <= stars; x.classList.toggle('on', on); x.setAttribute('aria-checked', +x.dataset.s === stars); }); });
     $('#fbCancel', box).onclick = UI.closeModal;
     $('#fbSend', box).onclick = () => {
       const like = $('#fbLike', box).value.trim(), fix = $('#fbFix', box).value.trim();
@@ -66,9 +68,10 @@ window.Feedback = (() => {
       <p class="fb-l" style="margin-bottom:4px">نوع الخطأ:</p>
       <div class="row fb-kinds">${KINDS.map((k, i) => `<label class="chip"><input type="radio" name="fbk" value="${k}" ${k === kind || (!kind && i === KINDS.length - 1) ? 'checked' : ''}> ${k}</label>`).join('')}</div>
       <label class="fb-l">اكتبي الخطأ والتصحيح إن عرفتِه:<textarea id="fbMsg" rows="4"></textarea></label>
-      <div class="row"><button class="btn pri" id="fbSend">إرسال</button><button class="btn" id="fbCancel">إلغاء</button></div>
+      <div class="row"><button class="btn pri" id="fbSend" disabled>إرسال</button><button class="btn" id="fbCancel">إلغاء</button></div>
     </div>`);
     const box = $('#fbBox');
+    $('#fbMsg', box).addEventListener('input', e => { $('#fbSend', box).disabled = !e.target.value.trim(); });
     $('#fbCancel', box).onclick = UI.closeModal;
     $('#fbSend', box).onclick = () => {
       const msg = $('#fbMsg', box).value.trim();

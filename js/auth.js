@@ -11,19 +11,41 @@ window.Auth = (() => {
   const ROLE = { admin: 'مشرفة', teacher: 'معلمة', student: 'طالبة' };
   const waiting = [];
 
+  /* طلبات الكتابة: مؤشر «جارٍ الحفظ» ومسح لوحة محفوظة قديمة حتى لا تظهر إحصائيات قبل الحفظ */
+  const WRITES = ['createUser', 'updateUser', 'resetPassword', 'createGroup', 'updateGroup', 'setAttendance', 'addHomework', 'deleteHomework', 'addNote', 'deleteNote', 'addRecord', 'deleteRecord', 'addCert', 'deleteCert', 'resetVerse', 'saveProgress'];
+  let savingEl = null, savingN = 0;
+  function saving(on) {
+    if (!savingEl) { savingEl = document.createElement('div'); savingEl.className = 'saving no-print'; savingEl.setAttribute('role', 'status'); savingEl.textContent = 'جارٍ الحفظ…'; document.body.appendChild(savingEl); }
+    savingN = Math.max(0, savingN + (on ? 1 : -1));
+    savingEl.classList.toggle('on', savingN > 0);
+  }
   async function call(action, data, opt) {
     const req = Object.assign({ action, token }, data || {});
+    const write = WRITES.includes(action);
+    if (write) saving(true);
     let res;
     try {
       if (demo) res = await window.DemoBackend.call(req);
       else {
         const body = JSON.stringify(req);
-        /* keepalive يكمل الإرسال بعد إغلاق الصفحة (حده ٦٤ ك.ب) */
-        const r = await fetch(C.api, { method: 'POST', body, keepalive: !!(opt && opt.keepalive) && body.length < 60000 });
-        res = await r.json();
+        const ka = !!(opt && opt.keepalive) && body.length < 60000;
+        /* مهلة زمنية: الطلب المعلّق لا يترك الشاشة على «جارٍ التحميل» للأبد */
+        const ctl = ka || typeof AbortController === 'undefined' ? null : new AbortController();
+        const tm = ctl ? setTimeout(() => ctl.abort(), 25000) : null;
+        try {
+          /* keepalive يكمل الإرسال بعد إغلاق الصفحة (حده ٦٤ ك.ب) */
+          const r = await fetch(C.api, { method: 'POST', body, keepalive: ka, signal: ctl ? ctl.signal : undefined });
+          res = await r.json();
+        } finally { if (tm) clearTimeout(tm); }
       }
     } catch (e) {
+      if (write) saving(false);
+      if (e && e.name === 'AbortError') return { ok: false, net: true, timeout: true, error: 'الخادم بطيء ولم يرد في الوقت المناسب. اضغطي إعادة المحاولة.' };
       return { ok: false, net: true, error: 'تعذّر الاتصال بالخادم. تأكدي من الإنترنت ثم حاولي مرة أخرى.' };
+    }
+    if (write) {
+      saving(false);
+      if (res && res.ok) { try { Object.keys(sessionStorage).filter(k => k.startsWith('ab-dash:')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {} }
     }
     if (!res || typeof res !== 'object') return { ok: false, error: 'رد غير متوقع من الخادم.' };
     if (!res.ok && res.code === 'auth' && token) signOut(true, res.error);

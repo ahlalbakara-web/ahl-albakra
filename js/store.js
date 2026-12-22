@@ -114,6 +114,8 @@ window.Store = (() => {
     page(n, st) { data.pages[n] = { st, date: today() }; write(); },
     rub(n, st) { data.rubs[n] = { st, date: today() }; write(); },
     clearMistake(id) { data.mistakes = data.mistakes.filter(m => m.id !== id); write(); },
+    /* إعادة ضبط حالة آية واحدة (تصحيح احتساب خاطئ) دون المساس بباقي التقدم */
+    resetVerse(n) { delete data.verses[n]; write(); },
     reset() { data = blank(); write(); }
   };
 })();

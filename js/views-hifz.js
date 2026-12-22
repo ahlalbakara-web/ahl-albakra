@@ -331,7 +331,7 @@
       const lastIdx = n => App.verse(n).w.length - 1;
       hv.innerHTML = `<div class="mtools no-print"><span class="mute">حجم الصفحة</span>
           <button class="btn sm" data-z="-1" aria-label="تصغير الصفحة" ${mz <= 1 ? 'disabled' : ''}>－</button>
-          <b class="zv">${ar(Math.round(mz * 100))}٪</b>
+          <b class="zv">${UI.pct(Math.round(mz * 100))}</b>
           <button class="btn sm" data-z="1" aria-label="تكبير الصفحة" ${mz >= 2 ? 'disabled' : ''}>＋</button>
           <button class="btn sm" data-z="0" ${mz === 1 ? 'disabled' : ''}>ملء العرض</button></div>
         <div class="mpage"><div class="mzoom" style="width:${mz * 100}%"><div class="mframe">${L.map(line => line === 'h' ? '<div class="ml hd"><span>سورة البقرة</span></div>'
