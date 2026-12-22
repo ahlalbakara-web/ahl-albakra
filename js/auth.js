@@ -210,9 +210,15 @@ window.Auth = (() => {
     if (staff) $('[data-nav=rubs]', sn).insertAdjacentHTML('beforebegin', '<p class="side-h d-only acc-nav">المادة العلمية (للاطلاع)</p>');
     const ic = k => window.UI ? UI.icon(k) : '';
     const links = LINKS[role] || [];
+    /* شريط الموبايل السفلي: ٤ أقسام فقط لكل دور */
+    const mob = role === 'teacher' ? [['teach', 'حلقاتي', 'users'], ['certs', 'الشهادات', 'award']]
+      : role === 'admin' ? [['admin', 'الإدارة', 'shield'], ['teach', 'الحلقات', 'users']] : [];
     const html = `<p class="side-h d-only acc-nav">${staff ? 'عملي' : 'حسابي'}</p>` +
       links.map(([v, t, i]) => `<a href="#${v}" data-nav="${v}" class="d-only acc-nav"><span class="ic">${ic(i)}</span><span>${t}</span></a>`).join('') +
-      `<a href="#${links[0][0]}" data-nav="${links.map(l => l[0]).join(' ')}" class="m-only acc-nav"><span class="ic">${ic(staff ? links[0][2] : 'users')}</span><span>${staff ? links[0][1] : 'حسابي'}</span></a>`;
+      (staff
+        ? mob.map(([v, t, i]) => `<a href="#${v}" data-nav="${v}" class="m-only acc-nav"><span class="ic">${ic(i)}</span><span>${t}</span></a>`).join('') +
+          `<button type="button" class="m-only acc-nav navbtn" data-acc="menu"><span class="ic">${ic('users')}</span><span>حسابي</span></button>`
+        : `<a href="#halaqa" data-nav="halaqa" class="m-only acc-nav"><span class="ic">${ic('users')}</span><span>حسابي</span></a>`);
     const anchor = staff ? $('[data-nav=home]', sn) : $('.fbside', sn);
     anchor.insertAdjacentHTML(staff ? 'afterend' : 'beforebegin', html);
     /* اسم المستخدمة ودورها تحت اسم المنصة مباشرة، وتحته تسجيل الخروج */
@@ -225,6 +231,15 @@ window.Auth = (() => {
   const bar = () => user ? `<div class="me-bar"><span>أهلًا، <b>${esc(user.name)}</b> <small>· ${ROLE[user.role] || ''}${demo ? ' · نسخة تجريبية' : ''}</small></span>
     <span class="me-act"><button type="button" class="btn sm" data-acc="a11y">إعدادات القراءة</button><button type="button" class="btn sm" data-acc="pw">تغيير كلمة المرور</button><button type="button" class="btn sm" data-acc="out">خروج</button></span></div>` : '';
 
+  /* حسابي على الموبايل (للمعلمة والمشرفة): كل ما يخص الحساب في مكان واحد */
+  function accountMenu() {
+    if (!user) return;
+    UI.modal(`<div class="frm"><h3>حسابي</h3><p class="mute" style="margin:0">${esc(user.name)} · ${ROLE[user.role] || ''}</p>
+      <button type="button" class="btn" data-acc="a11y">إعدادات القراءة والوصول</button>
+      <button type="button" class="btn" data-acc="pw">تغيير كلمة المرور</button>
+      <button type="button" class="btn" data-acc="material">المادة العلمية (للاطلاع)</button>
+      <button type="button" class="btn danger" data-acc="out">تسجيل الخروج</button></div>`);
+  }
   function changePw() {
     UI.modal(`<form id="cpw" class="frm" novalidate><h3>تغيير كلمة المرور</h3>
       <label class="fld"><span>كلمة المرور الحالية</span><input class="inp" id="c0" type="password" autocomplete="current-password" dir="ltr"></label>
@@ -248,7 +263,11 @@ window.Auth = (() => {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-acc]'); if (!b) return;
     e.preventDefault();
-    if (b.dataset.acc === 'out') signOut(false); else if (b.dataset.acc === 'a11y') a11yForm(); else changePw();
+    if (b.dataset.acc === 'out') signOut(false);
+    else if (b.dataset.acc === 'a11y') a11yForm();
+    else if (b.dataset.acc === 'material') { UI.closeModal(); if (window.App) App.go('hifz'); }
+    else if (b.dataset.acc === 'menu') accountMenu();
+    else changePw();
   });
 
   function start() {

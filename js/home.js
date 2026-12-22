@@ -41,10 +41,14 @@
     const need = App.verses.filter(v => Store.status(v.n) === 'review').length;
     const cont = last && last.rub === R.id && last.view;
     const contTxt = cont ? `${App.NAMES[last.view]}${last.view !== 'hifz' ? '' : last.level === 'page' ? ' · صفحة ' + ar(last.page) : ' · آية ' + ar(last.verse || R.from)}` : '';
-    /* خطوة مقترحة بناءً على البيانات الفعلية */
+    /* خطوة مقترحة تتبع التقدم الفعلي: لا اختبار قبل قراءة وتكرار وإخفاء واسترجاع */
+    const D = Store.get();
+    const practiced = App.verses.some(v => { const x = D.verses[v.n]; return x && x.seen > 0 && Store.status(v.n) === 'doing'; });
+    const repeating = r.s.some(x => x === 'doing');
     let sug = 0;
-    if (r.started) sug = 1;
-    if (r.s.some(x => x === 'doing')) sug = 3;
+    if (repeating) sug = 1;
+    if (practiced) sug = 3;
+    if (r.done === r.total && r.master < r.total) sug = 3;
     if (need) sug = 4;
 
     el.innerHTML = `
@@ -58,9 +62,12 @@
           <div class="row">
             ${cont ? `<button class="btn pri" id="cont">${icon('play')} أكملي من حيث توقفتِ: ${esc(contTxt)}</button>` : `<button class="btn pri" id="start">${icon('play')} ابدئي الحفظ من الآية ${ar(R.from)}</button>`}
             ${need ? `<a class="btn warn" href="#review">راجعي ${ar(need)} آية</a>` : ''}
+            <a class="btn" href="#rubs">أرباع السورة</a>
           </div>
         </div>
       </section>
+
+      ${window.Tour && !Tour.seen() ? `<section class="card tour-cta"><h2 class="sec-h" style="margin-top:0">جديدة على المنصة؟</h2><p class="mute">جولة قصيرة من ٤ خطوات تعرّفك على الحفظ والتقدم وحسابك.</p><div class="row"><button class="btn pri" id="tourGo">ابدئي الجولة</button><button class="btn" id="tourNo">لاحقًا</button></div></section>` : ''}
 
       ${today()}
 
@@ -77,6 +84,8 @@
     const c = $('#cont', el);
     if (c) c.onclick = () => App.go(last.view, last.view === 'hifz' ? (last.level === 'page' ? { page: last.page } : { verse: last.verse || R.from }) : {});
     const st = $('#start', el); if (st) st.onclick = () => App.go('hifz', { verse: R.from });
+    const tg = $('#tourGo', el); if (tg) tg.onclick = () => Tour.start();
+    const tn = $('#tourNo', el); if (tn) tn.onclick = () => { Tour.dismiss(); Views.home(el, params); };
     const tm = $('#toMaster', el); if (tm) tm.onclick = () => App.go('quiz', { start: 'verse', verse: +tm.dataset.v });
   };
 }

@@ -17,7 +17,7 @@
     if (p.verse) { focus = M.branches.findIndex(b => p.verse >= b.v[0] && p.verse <= b.v[1]); mode = 'full'; sel = null; }
     el.innerHTML = `
       <h2>الخريطة الذهنية للربع</h2>
-      <p class="mute mm-intro">اضغطي على أي محور لفتح فروعه، واسحبي للتحريك.</p>
+      <p class="mute mm-intro">اضغطي على أي محور لفتح فروعه، واسحبي للتحريك، وقرّبي بإصبعين أو بأزرار ＋ و－ للتكبير.</p>
       ${M.auto ? '<p class="note">«خريطة آيات» مؤقتة لهذا الربع، حتى تصل خريطة الأكاديمية الموضوعية.</p>' : ''}
       <div class="mm-tools">
         <div class="seg">${Object.entries(MODES).map(([k, t]) => `<button data-mode="${k}" class="${k === mode ? 'on' : ''}">${t}</button>`).join('')}</div>
@@ -147,7 +147,7 @@
     const zoomAt = (f, px, py) => { const ns = Math.min(2.5, Math.max(.25, s * f)); tx = px - (px - tx) * ns / s; ty = py - (py - ty) * ns / s; s = ns; apply(); };
     const fit = (all) => { const r = mm.getBoundingClientRect(); s = Math.min(r.width / W, r.height / H) * .96; if (!all) s = Math.max(s, Math.min(.75, r.width / W)); tx = (r.width - W * s) / 2; ty = r.height / 2 - CY * s; apply(); };
     const toCenter = (x = cx, y = CY, sc) => { const r = mm.getBoundingClientRect(); s = sc || (r.width < 700 ? .8 : 1); const vh = Math.min(r.height, innerHeight - Math.max(r.top, 0) - (innerWidth <= 900 ? 84 : 0)); tx = r.width / 2 - x * s; ty = Math.max(vh, 240) / 2 - y * s; apply(); };
-    if (keep) apply(); else if (focus >= 0) toCenter(pos[focus].x - pos[focus].dir * 120, pos[focus].y); else if (mm.clientWidth >= 900) fit(); else toCenter(cx, CY, .62);
+    if (keep) apply(); else if (focus >= 0) toCenter(pos[focus].x - pos[focus].dir * 120, pos[focus].y); else if (mm.clientWidth >= 900) fit(); else toCenter(cx, CY, .78);
 
     $('#zi', el).onclick = () => zoomAt(1.2, mm.clientWidth / 2, mm.clientHeight / 2);
     $('#zo', el).onclick = () => zoomAt(1 / 1.2, mm.clientWidth / 2, mm.clientHeight / 2);

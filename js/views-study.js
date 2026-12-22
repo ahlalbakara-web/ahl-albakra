@@ -30,21 +30,24 @@
     el.innerHTML = `
       <h2>التثبيت والتربيط</h2>
       ${hizbCard(R)}
-      <div class="row" style="margin:10px 0">
-        <button class="btn sm ${face < 0 ? 'pri' : ''}" data-f="-1">كل الربع</button>
-        ${FACES.map((f, i) => `<button class="btn sm ${face === i ? 'pri' : ''}" data-f="${i}">${f.t}</button>`).join('')}
-      </div>
-      <div class="row" style="margin-bottom:6px">
-        <span class="mute" style="font-size:17px">نوع الوسيلة:</span>
-        <button class="chip" data-k="" style="${!kind ? 'outline:2px solid var(--gold)' : ''}">الكل</button>
-        ${Object.entries(KIND).map(([k, t]) => `<button class="chip k-${k}" data-k="${k}" style="${kind === k ? 'outline:2px solid var(--ink)' : ''}">${t}</button>`).join('')}
-      </div>
+      <details class="filters" ${face >= 0 || kind ? 'open' : ''}>
+        <summary>تصفية العرض${face >= 0 || kind ? ' (مفعّلة)' : ''}</summary>
+        <div class="row" style="margin:10px 0">
+          <button class="btn sm ${face < 0 ? 'pri' : ''}" data-f="-1">كل الربع</button>
+          ${FACES.map((f, i) => `<button class="btn sm ${face === i ? 'pri' : ''}" data-f="${i}">${f.t}</button>`).join('')}
+        </div>
+        <div class="row" style="margin-bottom:6px">
+          <span class="mute" style="font-size:17px">نوع الوسيلة:</span>
+          <button class="chip" data-k="" style="${!kind ? 'outline:2px solid var(--gold)' : ''}">الكل</button>
+          ${Object.entries(KIND).map(([k, t]) => `<button class="chip k-${k}" data-k="${k}" style="${kind === k ? 'outline:2px solid var(--ink)' : ''}">${t}</button>`).join('')}
+        </div>
+      </details>
       ${units.map(u => `
         <article class="card unit" id="${u.id}">
           <h3>${rich(u.title)} <span class="sp"></span>${u.v.map(n => `<button class="chip" data-v="${n}">آية ${ar(n)}</button>`).join('')}</h3>
           <div class="items">${u.items.filter(i => !kind || i.k === kind).map(i => `<div class="it"><span class="k k-${i.k}">${KIND[i.k]}</span><div>${rich(i.x)}</div></div>`).join('')}</div>
           <div class="row" style="margin-top:10px"><button class="btn sm soft" data-m="${u.v[0]}">موضعها في الخريطة</button><button class="btn sm soft" data-q="${u.v[0]}">اختبري الآية</button><span class="sp"></span>${Feedback.btn('التثبيت والتربيط · ' + u.title.replace(/<[^>]+>/g, '') + ' · آية ' + ar(u.v[0]), 'في التثبيت والتربيط')}</div>
-        </article>`).join('') || '<p class="card">لا توجد وسائل من هذا النوع في هذا الجزء.</p>'}
+        </article>`).join('') || '<div class="card empty"><h3>لا توجد وسائل بهذه التصفية</h3><p>جرّبي وجهًا آخر أو نوع وسيلة مختلفًا.</p></div>'}
       <p class="mute" style="font-size:16px">المحتوى منقول من مادة «تثبيت وتربيط الربع ${R.ord}» الخاصة بالأكاديمية دون إضافة.</p>`;
     $$('[data-f]', el).forEach(b => b.onclick = () => { face = +b.dataset.f; Views.tathbeet(el, {}); App.top(); });
     $$('[data-k]', el).forEach(b => b.onclick = () => { kind = b.dataset.k; Views.tathbeet(el, {}); App.top(); });
@@ -105,11 +108,11 @@
         <div class="row"><h3 style="margin:0">آيات للمراجعة</h3><span class="sp"></span>${d.mistakes.length ? '<button class="btn sm pri" id="redo">أعيدي كل الأخطاء</button>' : ''}</div>
         ${toRev.length ? `<div class="list" style="margin-top:10px">${toRev.map(n => { const ms = d.mistakes.filter(m => m.v[0] === n); return `<div class="li revli"><span class="num">${ar(n)}</span><div class="revt"><span class="qq">${esc(App.verse(n).w.slice(0, 5).join(' '))}…</span>
           ${ms.map(m => `<div class="mis"><b>${esc(m.type)}:</b> ${UI.qf(m.q)}<br><span style="color:var(--ok)">الصواب: ${UI.qf(m.a)}</span></div>`).join('')}</div>
-          <button class="btn sm soft" data-v="${n}">راجعيها</button><button class="btn sm" data-q="${n}">اختبريها</button></div>`; }).join('')}</div>` : '<p class="mute">لا توجد آيات للمراجعة الآن. أحسنتِ!</p>'}
+          <button class="btn sm soft" data-v="${n}">راجعيها</button><button class="btn sm" data-q="${n}">اختبريها</button></div>`; }).join('')}</div>`  : '<div class="empty-note"><b>لا توجد آيات للمراجعة الآن</b><span>أحسنتِ، واصلي الحفظ من حيث توقفتِ.</span></div>'}
       </div>
       <div class="card">
         <h3>نتائج آخر الاختبارات</h3>
-        ${d.quizzes.length ? `<div class="list">${d.quizzes.slice(0, 8).map(q => `<div class="li"><b style="flex:1">${esc(q.name)}</b><span>${ar(q.ok)} من ${ar(q.total)}</span><span class="mute">${UI.ago(q.date)}</span></div>`).join('')}</div>` : '<p class="mute">لم تؤدي أي اختبار بعد.</p>'}
+        ${d.quizzes.length ? `<div class="list">${d.quizzes.slice(0, 8).map(q => `<div class="li"><b style="flex:1">${esc(q.name)}</b><span>${ar(q.ok)} من ${ar(q.total)}</span><span class="mute">${UI.ago(q.date)}</span></div>`).join('')}</div>`  : '<div class="empty-note"><b>لم تؤدي أي اختبار بعد</b><span>بعد تكرار آية وإخفائها، اختبري نفسك فيها من قسم الحفظ.</span></div>'}
       </div>
       <details class="card">
         <summary><b>كيف نحسب الإتقان؟</b></summary>

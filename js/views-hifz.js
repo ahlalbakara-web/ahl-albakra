@@ -47,17 +47,20 @@
           <div class="quran">${esc(App.text(cur))} <span class="qq">﴿${ar(cur)}﴾</span></div>
           <div class="cover"><b>الآية مخفية: حاولي تسترجعيها من ذاكرتك</b><button class="btn pri" id="show2">أظهري الآية للتحقق</button></div>
         </div>
-        <div class="vtools">
-          <button class="btn soft" id="listen">▶ استماع (الحصري)</button>
-          ${UI.fsCtl()}
+        <div class="tool-group"><h4>الصوت والعرض</h4>
+          <div class="vtools">
+            <button class="btn soft" id="listen">▶ استماع (الحصري)</button>
+            ${UI.fsCtl()}
+          </div>
+          <div id="audioMsg"></div>
+          <div class="row vnav">
+            <button class="btn" id="prev" ${cur === App.rub.from ? 'disabled' : ''}>→ السابقة</button>
+            <button class="btn pri" id="hide">${hidden ? 'أظهري الآية' : 'أخفي الآية'}</button>
+            <button class="btn" id="next" ${cur === App.rub.to ? 'disabled' : ''}>التالية ←</button>
+          </div>
         </div>
-        <div id="audioMsg"></div>
-        <div class="row vnav">
-          <button class="btn" id="prev" ${cur === App.rub.from ? 'disabled' : ''}>→ السابقة</button>
-          <button class="btn pri" id="hide">${hidden ? 'أظهري الآية' : 'أخفي الآية'}</button>
-          <button class="btn" id="next" ${cur === App.rub.to ? 'disabled' : ''}>التالية ←</button>
-        </div>
-        <div class="reps" style="margin-top:14px">
+        <div class="tool-group"><h4>التكرار والإجراءات</h4>
+        <div class="reps">
           <label>عدد مرات التكرار
             <select class="inp" id="repSel">${[3, 5, 7, 10, 20].map(n => `<option ${n === reps ? 'selected' : ''} value="${n}">${ar(n)}</option>`).join('')}</select>
           </label>
@@ -66,14 +69,14 @@
           <span class="mute" style="font-size:16px">مجموع تكراراتك لهذه الآية: ${ar(r.reps)}</span>
         </div>
         <div class="row" style="margin-top:14px">
-          <button class="btn pri" id="test">اختبري نفسك في هذه الآية</button>
+          <button class="btn" id="test">اختبري نفسك في هذه الآية</button>
           <details class="more"><summary class="btn">المزيد ${UI.icon('chev')}</summary>
             <div class="more-l">
               <button class="btn soft" id="toIkh">إخفاء كلمات هذه الآية</button>
               <button class="btn soft" id="toPage">افتحي صفحة ${ar(pg.n)} في المصحف</button>
               <button class="btn ${r.flag ? 'warn' : 'soft'}" id="flag">${r.flag ? '✓ معلّمة للمراجعة (إلغاء)' : 'علّميها: تحتاج مراجعة'}</button>
             </div></details>
-        </div>
+        </div></div>
         ${UI.hint('aya') ? '<p class="swipe-hint">اسحبي على الآية يمينًا للتالية ويسارًا للسابقة.</p>' : ''}
         <div class="tafsir"><b>المعنى الميسر:</b> ${esc(v.tafsir)} ${Feedback.btn('المعنى الميسر · آية ' + ar(cur), 'في التفسير')}</div>
       </div>

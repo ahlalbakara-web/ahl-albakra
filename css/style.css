@@ -581,7 +581,7 @@ body:has(.mini:not([hidden])) .totop{bottom:86px}
   .ctx .arw{width:40px;height:40px;min-height:40px}
   .ctx .dd-btn{min-height:40px}
   .pill{height:40px}
-  body[data-view=quiz] .tabs,body[data-view=review] .tabs{display:none}
+  body[data-view=review] .tabs{display:none}
   .tabs{padding:4px 0}
   .tabs a{min-height:38px}
 }
@@ -691,7 +691,7 @@ body:has(.mini:not([hidden])) .totop{bottom:86px}
 /* ٤) أدوات الخريطة على الجوال: صف أوضاع قابل للتمرير + أزرار أيقونات */
 .mm-tools .btn svg{width:18px;height:18px}
 @media(max-width:900px){
-  .mm-intro{display:none}
+  .mm-intro{font-size:16px;margin:4px 0}
   .mm-tools{gap:6px}
   .mm-tools .seg{display:flex;flex:1 1 100%;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}
   .mm-tools .seg button{flex:none;font-size:15px;padding:0 12px;min-height:38px}
@@ -958,3 +958,45 @@ html.a11y-contrast :focus-visible{outline:4px solid #000;outline-offset:3px}
 html.a11y-motion *,html.a11y-motion *::before,html.a11y-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 @media(min-width:901px){.me-bar{display:none!important}}
 .foot .fbfoot{display:none!important}
+
+/* ===== دفعة ٣: تبسيط الموبايل ===== */
+/* الشريط السفلي ٤ أقسام: إخفاء روابط التعلم عن المعلمة والمشرفة على الموبايل */
+@media(max-width:900px){
+  body.staff .side-nav>a.m-only:not(.acc-nav){display:none!important}
+  .side-nav .navbtn{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;padding:4px 2px;font:600 14px var(--head);line-height:1.3;color:#fff;background:none;border:0;border-radius:14px;cursor:pointer;justify-content:center;text-align:center}
+  .side-nav a{font-size:15px}
+  .btn.pri{min-height:56px}
+}
+/* فعل أساسي واحد وزر حفظ ثابت فوق الشريط السفلي */
+.sticky-actions{position:sticky;bottom:84px;z-index:15;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 8px 24px rgba(47,59,45,.15)}
+.sticky-actions .btn.pri{flex:1}
+@media(min-width:901px){.sticky-actions{bottom:12px}}
+.frm>.row:last-child{bottom:0}
+/* تجميع أدوات الحفظ */
+.tool-group{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:14px;background:#fff}
+.tool-group>h4{margin:0 0 10px;color:var(--olive);font-size:17px}
+.tool-group .vtools{margin-top:0}
+.tool-group .reps{margin-top:0}
+/* فلاتر مطوية */
+.filters{border:1px solid var(--line);border-radius:16px;padding:10px 14px;margin:10px 0;background:var(--card)}
+.filters summary{cursor:pointer;font-weight:800;color:var(--deep);min-height:48px;display:flex;align-items:center}
+/* خريطة ذهنية: خط أكبر افتراضيًا */
+.node.br{font-size:24px}
+.node.kid{font-size:20px;max-width:300px}
+.node.kid small,.node.br small{font-size:16px}
+/* تبويبات تفاصيل الطالبة ومنطقة الخطر */
+.stu-tabs{margin:12px 0}
+.danger-zone{border:2px solid var(--bad);border-radius:16px;padding:12px 14px;margin-top:18px;background:#FFF5F5}
+.danger-zone>h4{margin-top:0;color:var(--bad)}
+/* حالات فاضية مصممة */
+.empty-note{border:1.5px dashed var(--mint);background:var(--green-s);border-radius:16px;padding:16px;text-align:center;display:grid;gap:4px;margin:10px 0}
+.empty-note b{color:var(--deep);font-size:19px}
+.empty-note span{color:var(--mute)}
+.tour-cta{border-color:var(--gold0);background:var(--gold-s)}
+@media(max-width:380px){
+  .main{padding:0 10px 96px}
+  .card{padding:12px}
+  .tabs a{padding:0 10px;font-size:15px}
+  .seg button{font-size:15px;padding:0 8px}
+  .att-b button{padding:0 8px}
+}

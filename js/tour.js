@@ -1,4 +1,4 @@
-/* جولة تعريفية مختصرة (١٢ خطوة) تمرّ على أهم أقسام المنصة، وتنتقل بين الصفحات تلقائيًا.
+/* جولة تعريفية مختصرة اختيارية (٤ خطوات) تمرّ على أهم أقسام المنصة، وتنتقل بين الصفحات تلقائيًا.
    تظهر في أول دخول فقط، ويمكن إعادتها من أسفل الصفحة. لا تغيّر تقدم الطالبة ولا آخر موضع لها. */
 window.Tour = (() => {
   const KEY = 'ahl-albaqarah-tour', LAST = 'ahl-albaqarah-last';
@@ -10,26 +10,14 @@ window.Tour = (() => {
   /* nav: القسم الذي يجب فتحه قبل الخطوة. el: العنصر المميَّز (بدونه تظهر الرسالة في المنتصف) */
   const HOME = { k: 'home', go: () => App.go('home') };
   const AYA = { k: 'aya', go: () => App.go('hifz', { verse: R().from }) };
-  const PAGE = { k: 'page', go: () => App.go('hifz', { page: R().pages[0].n }) };
-  const IKH = { k: 'ikhfa', go: () => App.go('ikhfa', { verse: R().from }) };
-  const TAT = { k: 'tathbeet', go: () => App.go('tathbeet') };
-  const MAP = { k: 'map', go: () => App.go('map') };
   const QUIZ = { k: 'quiz', go: () => App.go('quiz') };
   const REV = { k: 'review', go: () => App.go('review') };
 
   const STEPS = [
-    { s: 'أهلًا بكِ', nav: HOME, t: 'أهلًا بكِ في رحلة أهل البقرة', d: 'منصة تساعدك تحفظي سورة البقرة ربعًا ربعًا: تسمعي وتكرري، ثم تخفي وتسمّعي، وتثبّتي بالربط، وتختبري نفسك وتتابعي تقدمك. تعالي نتعرف عليها في دقيقة.' },
-    { s: 'الرئيسية', nav: HOME, el: () => q('.ctx .by'), t: 'اختاري طريقتك', d: 'سيري حسب الربع أو حسب الصفحة، واختاري من القائمة بجانبها.' },
-    { s: 'الرئيسية', nav: HOME, el: () => q('.steps'), t: 'خطوات الحفظ', d: 'امشي عليها بالترتيب، والمقترحة لكِ مميزة بإطار.' },
-    { s: 'الرئيسية', nav: HOME, el: () => mob() ? q('.side') : q('.side-nav'), bottom: true, t: 'الأقسام', d: 'كل أقسام المنصة من هنا.' },
-    { s: 'الحفظ', nav: AYA, el: () => up('#hide'), t: 'احفظي الآية', d: 'استمعي وكرري، ثم أخفي الآية وسمّعي. على الكمبيوتر: الأسهم للتنقل، والمسافة للتلاوة.' },
-    { s: 'الحفظ', nav: AYA, el: () => up('#view .vgrid', '.card'), t: 'حالة الآيات', d: 'اللون يوضح حالة كل آية، واضغطي الرقم للانتقال.' },
-    { s: 'الحفظ', nav: PAGE, el: () => q('#mushaf'), tall: true, t: 'الحفظ بالصفحة', d: 'صفحة المصحف مع تلاوتها، وغطاء يخفيها سطرًا سطرًا.' },
-    { s: 'إخفاء الكلمات', nav: IKH, el: () => q('#hv'), t: 'إخفاء الكلمات', d: 'سمّعي، ثم اضغطي رقم الآية أو أي كلمة لتظهر.' },
-    { s: 'التثبيت', nav: TAT, el: () => q('#view .unit'), t: 'التثبيت والتربيط', d: 'وسائل الأكاديمية لكل آية: ربط وقواعد ومتشابهات.' },
-    { s: 'الخريطة', nav: MAP, el: () => q('#mm'), tall: true, t: 'الخريطة الذهنية', d: 'اضغطي أي محور لتفاصيله، واسحبي للتحريك.' },
-    { s: 'الاختبارات', nav: QUIZ, el: () => q('.qgrid'), t: 'الاختبارات', d: 'النجاح مرة = محفوظة، والنجاح في يومين مختلفين = متقنة.' },
-    { s: 'التقدم', nav: REV, el: () => q('#view .stats') || q('#view .card.empty'), t: 'تقدمك', d: 'أرقامك من تدريبك الفعلي، وآيات المراجعة تحتها.' }
+    { s: 'أهلًا بكِ', nav: HOME, el: () => q('.steps'), t: 'أهلًا بكِ في رحلة أهل البقرة', d: 'تحفظين سورة البقرة ربعًا ربعًا بخمس خطوات مرتبة، والمقترحة لكِ الآن مميزة دائمًا.' },
+    { s: 'الحفظ', nav: AYA, el: () => up('#hide'), t: 'احفظي الآية', d: 'استمعي وكرري، ثم أخفي الآية وسمّعي من حفظك. كل أدوات الحفظ الأخرى في الشريط العلوي.' },
+    { s: 'الاختبارات', nav: QUIZ, el: () => q('.qgrid'), t: 'اختبري نفسك', d: 'بعد التكرار والإخفاء: النجاح مرة يجعل الآية «محفوظة»، والنجاح في يومين مختلفين يجعلها «متقنة».' },
+    { s: 'تقدمي وحسابي', nav: REV, el: () => q('#view .stats') || q('#view .card.empty'), t: 'تقدمك وحسابك', d: 'من «تقدمي» تتابعين أرقامك وآيات المراجعة، ومن «حسابي» حلقتك وواجبك وشهاداتك. الشريط السفلي فيه أربعة أقسام فقط.' }
   ];
 
   let i = 0, box, nav = '', saved = null, busy = false;
@@ -140,9 +128,9 @@ window.Tour = (() => {
     addEventListener('scroll', place, { passive: true });
     setTimeout(() => show(1), 120);
   }
-  function auto() {
-    let seen = false; try { seen = !!localStorage.getItem(KEY); } catch (e) {}
-    if (!seen && !document.body.classList.contains('staff') && (document.body.dataset.view || 'home') === 'home') setTimeout(start, 400);
-  }
-  return { start, auto, steps: STEPS.length };
+  const seen = () => { try { return !!localStorage.getItem(KEY); } catch (e) { return true; } };
+  const dismiss = () => { try { localStorage.setItem(KEY, '1'); } catch (e) {} };
+  /* اختيارية: لا تظهر وحدها؛ دعوتها في الرئيسية وزرها في أسفل الصفحة */
+  function auto() {}
+  return { start, auto, seen, dismiss, steps: STEPS.length };
 })();
