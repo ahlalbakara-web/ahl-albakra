@@ -197,7 +197,7 @@
       panel.innerHTML = `<div class="card" style="border-top:5px solid ${COL[b.c]}">
         <h3>${esc(b.t)} · الآيات ${b.v[1] !== b.v[0] ? UI.rng(b.v[0], b.v[1]) : ar(b.v[0])}</h3>
         <div class="legend-v">${verseChips(b.v[0], b.v[1])}</div>
-        <ul>${b.kids.map(k => `<li>${UI.qf(k.t)} <span class="mute">(آية <bdi class="num">${k.v.map(ar).join('–')}</bdi>)</span></li>`).join('')}</ul>
+        <ul>${b.kids.map(k => `<li>${UI.qf(k.t)} <span class="mute">(آية <bdi class="bnum">${k.v.map(ar).join('–')}</bdi>)</span></li>`).join('')}</ul>
         <div class="row">${prev ? `<button class="btn sm" data-nb="${i - 1}">→ ${esc(prev.t)}</button>` : ''}${next ? `<button class="btn sm" data-nb="${i + 1}">${esc(next.t)} ←</button>` : ''}</div></div>`;
       bind();
       $$('[data-nb]', panel).forEach(x => x.onclick = () => { focus = +x.dataset.nb; open[focus] = true; sel = ['b', focus]; Views.map(el, {}); });

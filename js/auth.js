@@ -13,16 +13,21 @@ window.Auth = (() => {
 
   /* طلبات الكتابة: مؤشر «جارٍ الحفظ» ومسح لوحة محفوظة قديمة حتى لا تظهر إحصائيات قبل الحفظ */
   const WRITES = ['createUser', 'updateUser', 'resetPassword', 'createGroup', 'updateGroup', 'setAttendance', 'addHomework', 'deleteHomework', 'addNote', 'deleteNote', 'addRecord', 'deleteRecord', 'addCert', 'deleteCert', 'resetVerse', 'saveProgress'];
-  let savingEl = null, savingN = 0;
+  let savingEl = null, savingN = 0, savingT = null;
   function saving(on) {
     if (!savingEl) { savingEl = document.createElement('div'); savingEl.className = 'saving no-print'; savingEl.setAttribute('role', 'status'); savingEl.textContent = 'جارٍ الحفظ…'; document.body.appendChild(savingEl); }
     savingN = Math.max(0, savingN + (on ? 1 : -1));
     savingEl.classList.toggle('on', savingN > 0);
+    /* أمان: المؤشر لا يبقى عالقًا أبدًا لو انتهى طلب دون إشارة إغلاق */
+    clearTimeout(savingT);
+    if (savingN > 0) savingT = setTimeout(() => { savingN = 0; savingEl.classList.remove('on'); }, 30000);
   }
+  function savingClear() { savingN = 0; clearTimeout(savingT); if (savingEl) savingEl.classList.remove('on'); }
   async function call(action, data, opt) {
     const req = Object.assign({ action, token }, data || {});
     const write = WRITES.includes(action);
-    if (write) saving(true);
+    const showSaving = write && action !== 'saveProgress'; /* الحفظ التلقائي للتقدم في الخلفية، لا مؤشر له */
+    if (showSaving) saving(true);
     let res;
     try {
       if (demo) res = await window.DemoBackend.call(req);
@@ -39,12 +44,12 @@ window.Auth = (() => {
         } finally { if (tm) clearTimeout(tm); }
       }
     } catch (e) {
-      if (write) saving(false);
+      if (showSaving) saving(false);
       if (e && e.name === 'AbortError') return { ok: false, net: true, timeout: true, error: 'الخادم بطيء ولم يرد في الوقت المناسب. اضغطي إعادة المحاولة.' };
       return { ok: false, net: true, error: 'تعذّر الاتصال بالخادم. تأكدي من الإنترنت ثم حاولي مرة أخرى.' };
     }
     if (write) {
-      saving(false);
+      if (showSaving) saving(false);
       if (res && res.ok) { try { Object.keys(sessionStorage).filter(k => k.startsWith('ab-dash:')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {} }
     }
     if (!res || typeof res !== 'object') return { ok: false, error: 'رد غير متوقع من الخادم.' };
@@ -159,6 +164,7 @@ window.Auth = (() => {
   }
 
   function signOut(forced, msg) {
+    savingClear();
     if (!forced && token) call('logout');
     token = null; user = null; set(TK, null); set(UK, null);
     delete document.body.dataset.role;

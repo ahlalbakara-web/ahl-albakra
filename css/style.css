@@ -915,7 +915,7 @@ body.staff .side-h.learn-h:empty{display:none}
 body.staff:is([data-view=home],[data-view=teach],[data-view=admin],[data-view=certs],[data-view=reports]) .ctx-r{display:none}
 
 /* دفعة ١: عزل الأرقام، هيكل تحميل، مؤشر حفظ */
-.num,bdi{unicode-bidi:isolate}
+.bnum,bdi{unicode-bidi:isolate}
 .vgrid button,.tile b,.kpis b,.stat b,.score,.ring i{unicode-bidi:isolate}
 .skel{padding:18px 4px;display:grid;gap:12px}
 .skel i{display:block;height:22px;border-radius:8px;background:linear-gradient(90deg,var(--green-s),#fff8,var(--green-s));background-size:200% 100%;animation:skel 1.2s infinite}

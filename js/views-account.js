@@ -6,7 +6,7 @@
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   const dayOf = iso => { if (!iso) return ''; if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso; const d = new Date(iso); return isNaN(d) ? '' : d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   const dfmt = s => s ? UI.dateAr(dayOf(s)) : '';
-  const tfmt = iso => { const d = new Date(iso); return isNaN(d) ? '' : dfmt(iso) + ' · <bdi class="num">' + ar(pad(d.getHours())) + ':' + ar(pad(d.getMinutes())) + '</bdi>'; };
+  const tfmt = iso => { const d = new Date(iso); return isNaN(d) ? '' : dfmt(iso) + ' · <bdi class="bnum">' + ar(pad(d.getHours())) + ':' + ar(pad(d.getMinutes())) + '</bdi>'; };
   const rel = iso => iso ? UI.ago(dayOf(iso)) : '';
   const STAT = ['حاضرة', 'متأخرة', 'غائبة', 'معتذرة'];
   const STC = { 'حاضرة': 'ok', 'متأخرة': 'late', 'غائبة': 'abs', 'معتذرة': 'exc' };
@@ -145,7 +145,7 @@
       <div class="row wrap rep-act no-print"><button class="btn pri" id="rWa">تجهيز رسالة واتساب</button>${back ? '<button class="btn" id="rBack">رجوع</button>' : ''}</div></div>`);
     let cur = null;
     const go = async (f, t) => {
-      $('#repB').innerHTML = '${UI.skel()}';
+      $('#repB').innerHTML = UI.skel();
       const r = await Auth.call('report', { userId: u.id, from: f, to: t });
       if (!r.ok) { $('#repB').innerHTML = `<p class="alert">${esc(r.error)}</p><button class="btn" id="repRetry">إعادة المحاولة</button>`; $('#repRetry').onclick = () => go(f, t); return; }
       cur = r.report; $('#repB').innerHTML = reportHtml(cur);
@@ -297,7 +297,7 @@
       hw: () => App.go('teach', { group: g0, tab: 'hw' }),
       rec: () => pickStudent(r.students, r.groups, 'سجل التسميع لأي طالبة؟', s => openStudent(s.id, back)),
       wa: () => pickStudent(r.students, r.groups, 'رسالة واتساب لأي طالبة؟', async s => {
-        $('#modalBody').innerHTML = '${UI.skel()}';
+        $('#modalBody').innerHTML = UI.skel();
         const x = await Auth.call('report', { userId: s.id, from: today(), to: today() });
         if (!x.ok) { $('#modalBody').innerHTML = `<p class="alert">${esc(x.error)}</p>`; return; }
         waCompose(x.report, teacherOf(s), UI.closeModal);
@@ -338,11 +338,11 @@
     el.innerHTML = `${Auth.bar()}<div class="vh"><div><h2>تقارير الحلقات</h2><p class="mute">ملخص كل الحلقات في الفترة التي تختارينها، من السجلات الفعلية فقط.</p></div></div>
       <div class="card">${rangeBar('rngA', f0, t0)}<div id="aRep">${UI.skel()}</div></div>`;
     const go = async (f, t) => {
-      const box = $('#aRep', el); box.innerHTML = '${UI.skel()}';
+      const box = $('#aRep', el); box.innerHTML = UI.skel();
       const x = await Auth.call('allReport', { from: f, to: t }); if (!alive(el) || !$('#aRep', el)) return;
       if (!x.ok) { box.innerHTML = `<p class="alert">${esc(x.error)}</p><button class="btn" id="aRetry">إعادة المحاولة</button>`; $('#aRetry', box).onclick = () => go(f, t); return; }
       const G = x.groups, st = G.reduce((n, g) => n + g.students, 0), nv = G.reduce((n, g) => n + g.newVerses, 0), ad = G.reduce((n, g) => n + g.attDays, 0), ap = G.reduce((n, g) => n + (g.attPct == null ? 0 : g.attPct * g.attDays / 100), 0);
-      box.innerHTML = `<div class="kpis"><span><b>${ar(G.length)}</b>حلقة</span><span><b>${ar(st)}</b>طالبة</span><span><b>${ar(nv)}</b>آية حفظ جديد</span><span><b>${ad ? ar(Math.round(ap / ad * 100)) + '٪' : '—'}</b>نسبة الحضور</span></div>
+      box.innerHTML = `<div class="kpis"><span><b>${ar(G.length)}</b>حلقة</span><span><b>${ar(st)}</b>طالبة</span><span><b>${ar(nv)}</b>آية حفظ جديد</span><span><b>${ad ? pct(Math.round(ap / ad * 100)) : '—'}</b>نسبة الحضور</span></div>
         ${G.length ? `<div class="tbl-w"><table class="tbl"><thead><tr><th>الحلقة</th><th>المعلمة</th><th>الطالبات</th><th>حفظ جديد</th><th>مراجعة</th><th>الاختبارات</th><th>الحضور</th><th></th></tr></thead><tbody>
         ${G.map(g => `<tr><td data-l="الحلقة"><b>${esc(g.name)}</b></td><td data-l="المعلمة">${esc(g.teacher)}</td><td data-l="الطالبات">${ar(g.students)}</td><td data-l="حفظ جديد">${ar(g.newVerses)} آية</td><td data-l="مراجعة">${ar(g.reviewVerses)} آية</td><td data-l="الاختبارات">${ar(g.quizzes)}</td><td data-l="الحضور">${g.attPct == null ? '—' : pct(g.attPct)}</td><td><button class="btn sm" data-go="${esc(g.id)}">تقرير الحلقة</button></td></tr>`).join('')}
         </tbody></table></div>` : '<p class="mute">لا توجد حلقات.</p>'}`;
@@ -367,7 +367,7 @@
       <div class="card"><h3>تقاريري</h3>${rangeBar('rngMe', ...lastMonth())}<div id="myRep">${UI.skel()}</div></div>
       <div class="card"><h3>شهاداتي</h3>${(r.certificates || []).length ? `<ul class="certs">${r.certificates.map((c, i) => `<li><b>${esc(c.title || c.reason)}</b><small>${dfmt(c.date)} · ${esc(c.by)} · <span dir="ltr">${esc(c.no)}</span></small><span class="row"><button class="btn sm" data-cv="${i}">عرض</button><button class="btn sm" data-cd="${i}">تحميل الصورة</button></span></li>`).join('')}</ul>` : '<p class="mute">لا توجد شهادات بعد. بالتوفيق!</p>'}</div>`;
     const go = async (f, t) => {
-      const box = $('#myRep', el); if (!box) return; box.innerHTML = '${UI.skel()}';
+      const box = $('#myRep', el); if (!box) return; box.innerHTML = UI.skel();
       const x = await Auth.call('myReport', { from: f, to: t }); if (!$('#myRep', el)) return;
       if (!x.ok) { box.innerHTML = `<p class="alert">${esc(x.error)}</p><button class="btn" id="myRetry">إعادة المحاولة</button>`; const rb = $('#myRetry', box); if (rb) rb.onclick = () => go(f, t); return; }
       box.innerHTML = reportHtml(x.report);
@@ -380,7 +380,7 @@
   /* ================= نوافذ الطالبة والحسابات (مشتركة) ================= */
   let ctxGroups = [];
   async function openStudent(id, after) {
-    UI.modal('${UI.skel()}');
+    UI.modal(UI.skel());
     const r = await Auth.call('student', { id });
     if (!r.ok) { $('#modalBody').innerHTML = `<p class="alert">${esc(r.error)}</p>`; return; }
     const u = r.user;
@@ -392,7 +392,7 @@
       <h4>التقدم</h4>${progressHtml(u.summary)}
       <h4>الحضور</h4>${attLine(r.attendance)}
       <h4>ملاحظة أو درجة جديدة</h4>
-      <form id="nForm" class="frm" novalidate><textarea class="inp" id="nNote" rows="2" placeholder="مثال: أحسنتِ في تسميع الصفحة ٥، راجعي الآيات ١٠–١٢"></textarea>
+      <form id="nForm" class="frm" novalidate><textarea class="inp" id="nNote" rows="2" placeholder="مثال: أحسنتِ في تسميع الصفحة ٥، راجعي الآيات \u2066١٠–١٢\u2069"></textarea>
         <div class="row"><input class="inp sm" id="nGrade" placeholder="الدرجة (اختياري)" maxlength="20"><button class="btn pri">حفظ</button></div><p class="alert" hidden></p></form>
       ${r.notes.length ? `<ul class="notes">${r.notes.map(n => `<li>${n.grade ? `<span class="grade">${esc(n.grade)}</span>` : ''}<p>${esc(n.note)}</p><small>${esc(n.by)} · ${dfmt(n.date)} <button type="button" class="linkbtn danger" data-delnote="${esc(n.id)}">حذف</button></small></li>`).join('')}</ul>` : ''}
       <h4>سجل التسميع</h4>
@@ -400,7 +400,7 @@
         <div class="row wrap">${field('النوع', `<select class="inp" id="rKind"><option value="new">حفظ جديد</option><option value="review">مراجعة</option><option value="before">محفوظ قبل المنصة</option></select>`)}
           ${field('من آية', `<input class="inp sm num" id="rFrom" type="number" min="1" max="286" inputmode="numeric">`)}${field('إلى آية', `<input class="inp sm num" id="rTo" type="number" min="1" max="286" inputmode="numeric">`)}
           ${field('التاريخ', `<input class="inp sm" type="date" id="rDate" value="${today()}" max="${today()}">`)}</div>
-        <div class="row wrap rub-q"><small class="mute">ربع كامل:</small>${App.index.rubs.map(x => `<button type="button" class="chip" data-rq="${x.from}-${x.to}" title="الآيات ${rng(x.from, x.to)}">${ar(x.id)}</button>`).join('')}</div>
+        <div class="row wrap rub-q"><small class="mute">ربع كامل:</small>${App.index.rubs.map(x => `<button type="button" class="chip" data-rq="${x.from}-${x.to}" title="الآيات \u2066${ar(x.from)}–${ar(x.to)}\u2069">${ar(x.id)}</button>`).join('')}</div>
         <input class="inp" id="rNote" maxlength="300" placeholder="ملاحظة (اختياري)">
         <p class="alert" hidden></p><div class="row"><button class="btn pri sm">تسجيل</button></div></form>
       ${r.records.length ? `<ul class="plain recs">${r.records.map(x => `<li><span class="chip">${KIND[x.kind]}</span> الآيات ${rng(x.from, x.to)} <small class="mute">${dfmt(x.date)}${x.note ? ' · ' + esc(x.note) : ''}</small> <button type="button" class="linkbtn danger" data-delrec="${esc(x.id)}">حذف</button></li>`).join('')}</ul>` : '<p class="mute sm">لا يوجد تسجيل بعد. سجّلي هنا ما سمّعته الطالبة معكِ، وما حفظته قبل المنصة.</p>'}
@@ -552,7 +552,7 @@
         <td data-l="الطالبة"><b>${esc(u.name)}</b>${u.active ? '' : ' <span class="st st-review">موقوف</span>'}<small dir="ltr">${esc(u.phone || u.username)}</small></td>
         ${groupsById ? `<td data-l="الحلقة">${esc((groupsById[u.groupId] || {}).name || '—')}</td>` : ''}
         <td data-l="المحفوظ">${s ? ar(s.saved) + ' آية' : '—'}</td><td data-l="المتقن">${s ? ar(s.master) : '—'}</td><td data-l="للمراجعة">${s ? ar(s.review) : '—'}</td>
-        <td data-l="آخر اختبار">${q ? `<bdi class="num">${ar(q.ok)}/${ar(q.total)}</bdi> <small>${esc(q.name || '')}</small>` : '—'}</td>
+        <td data-l="آخر اختبار">${q ? `<bdi class="bnum">${ar(q.ok)}/${ar(q.total)}</bdi> <small>${esc(q.name || '')}</small>` : '—'}</td>
         <td data-l="آخر نشاط">${last ? rel(last) : 'لم تدخل بعد'}</td>
         <td><button class="btn sm" data-stu="${esc(u.id)}">التفاصيل</button></td></tr>`; }).join('')}
       </tbody></table></div>`;
@@ -560,9 +560,12 @@
 
   /* ================= حلقاتي (المعلمة، والمشرفة أيضًا) ================= */
   let curG = null, curTab = 'st';
+  try { curG = sessionStorage.getItem('ab-curG') || null; } catch (e) {}
   Views.teach = async (el, params) => {
     if (role() === 'student' || !Auth.user) { el.innerHTML = '<p class="alert">هذه الصفحة للمعلمات والمشرفات.</p>'; return; }
     el.dataset.tk = Math.random(); busy(el);
+    const knownG = (params && params.group) || curG;
+    const groupP = knownG ? Auth.call('group', { groupId: knownG }) : null; /* بالتوازي بدل طلبين متتاليين */
     const r = await Auth.call('groups'); if (!alive(el)) return;
     if (!r.ok) return failBox(el, r);
     ctxGroups = r.groups;
@@ -579,15 +582,15 @@
       <div class="gpick">${field('الحلقة', `<select class="inp" id="gSel">${gs.map(g => `<option value="${esc(g.id)}" ${g.id === curG ? 'selected' : ''}>${esc(g.name)} (${ar(g.count)} طالبة)${role() === 'admin' ? ' · ' + esc(g.teacher) : ''}</option>`).join('')}</select>`)}</div>
       <div class="seg tabs2" role="tablist"><button data-t="st">الطالبات</button><button data-t="at">الحضور</button><button data-t="hw">الواجب</button><button data-t="rp">التقارير</button></div>
       <div id="gBody">${UI.skel()}</div>`;
-    $('#gSel', el).onchange = e => { curG = e.target.value; load(); };
-    $$('.tabs2 button', el).forEach(b => b.onclick = () => { curTab = b.dataset.t; load(); });
+    $('#gSel', el).onchange = e => { curG = e.target.value; try { sessionStorage.setItem('ab-curG', curG); } catch (e2) {} data = null; load(); };
+    $$('.tabs2 button', el).forEach(b => b.onclick = () => { curTab = b.dataset.t; load(!!data); });
     const body = $('#gBody', el);
     let data = null;
     async function load(keepData) {
       $$('.tabs2 button', el).forEach(b => b.classList.toggle('on', b.dataset.t === curTab));
       if (!keepData) {
-        body.innerHTML = '${UI.skel()}';
-        const x = await Auth.call('group', { groupId: curG }); if (!alive(el)) return;
+        body.innerHTML = UI.skel();
+        const x = await (groupP && curG === knownG ? groupP : Auth.call('group', { groupId: curG })); if (!alive(el)) return;
         if (!x.ok) { body.innerHTML = `<p class="alert">${esc(x.error)}</p><button class="btn" id="gRetry">إعادة المحاولة</button>`; $('#gRetry', body).onclick = () => load(); return; }
         data = x;
       }
@@ -614,7 +617,7 @@
         </div>
         <div class="card"><h3>ملخص الحضور</h3>${dates.length ? `<p class="mute sm">من ${ar(dates.length)} ${dates.length === 1 ? 'يوم' : 'أيام'} مسجّلة.</p>
           <div class="tbl-w"><table class="tbl"><thead><tr><th>الطالبة</th>${STAT.map(s => `<th>${s}</th>`).join('')}<th>نسبة الحضور</th></tr></thead><tbody>
-          ${data.students.map(s => { const l = data.attendance.filter(a => a.userId === s.id), c = attCounts(l), n = l.length; return `<tr><td data-l="الطالبة"><b>${esc(s.name)}</b></td>${STAT.map(x => `<td data-l="${x}">${ar(c[x])}</td>`).join('')}<td data-l="نسبة الحضور">${n ? ar(Math.round((c['حاضرة'] + c['متأخرة']) / n * 100)) + '٪' : '—'}</td></tr>`; }).join('')}
+          ${data.students.map(s => { const l = data.attendance.filter(a => a.userId === s.id), c = attCounts(l), n = l.length; return `<tr><td data-l="الطالبة"><b>${esc(s.name)}</b></td>${STAT.map(x => `<td data-l="${x}">${ar(c[x])}</td>`).join('')}<td data-l="نسبة الحضور">${n ? pct(Math.round((c['حاضرة'] + c['متأخرة']) / n * 100)) : '—'}</td></tr>`; }).join('')}
           </tbody></table></div>
           <p class="mute sm">أيام مسجّلة:</p><div class="row wrap">${dates.slice(0, 30).map(d => `<button class="chip" data-d="${d}">${dfmt(d)}</button>`).join('')}</div>` : '<p class="mute">لم يُسجَّل حضور بعد.</p>'}</div>`;
       $('#aDate', body).onchange = e => tabAttendance(e.target.value);
@@ -640,11 +643,11 @@
       const [f0, t0] = lastMonth();
       body.innerHTML = `<div class="card"><h3>تقرير الحلقة</h3>${rangeBar('rngG', f0, t0)}<div id="gRep">${UI.skel()}</div></div>`;
       const go = async (f, t) => {
-        const box = $('#gRep', body); box.innerHTML = '${UI.skel()}';
+        const box = $('#gRep', body); box.innerHTML = UI.skel();
         const x = await Auth.call('groupReport', { groupId: curG, from: f, to: t }); if (!alive(el) || !$('#gRep', body)) return;
         if (!x.ok) { box.innerHTML = `<p class="alert">${esc(x.error)}</p><button class="btn" id="grRetry">إعادة المحاولة</button>`; $('#grRetry', box).onclick = () => go(f, t); return; }
         const S = x.students, tot = S.reduce((n, r) => n + r.newVerses, 0), ad = S.reduce((n, r) => n + r.attendance.days, 0), ap = S.reduce((n, r) => n + r.attendance.counts['حاضرة'] + r.attendance.counts['متأخرة'], 0);
-        box.innerHTML = `<div class="kpis"><span><b>${ar(S.length)}</b>طالبة</span><span><b>${ar(tot)}</b>آية حفظ جديد (المجموع)</span><span><b>${ad ? ar(Math.round(ap / ad * 100)) + '٪' : '—'}</b>نسبة حضور الحلقة</span><span><b>${ar(x.homework.length)}</b>واجب</span></div>
+        box.innerHTML = `<div class="kpis"><span><b>${ar(S.length)}</b>طالبة</span><span><b>${ar(tot)}</b>آية حفظ جديد (المجموع)</span><span><b>${ad ? pct(Math.round(ap / ad * 100)) : '—'}</b>نسبة حضور الحلقة</span><span><b>${ar(x.homework.length)}</b>واجب</span></div>
           ${S.length ? `<div class="tbl-w"><table class="tbl"><thead><tr><th>الطالبة</th><th>حفظ جديد</th><th>مراجعة</th><th>الاختبارات</th><th>الحضور</th><th>آخر درجة</th><th></th></tr></thead><tbody>
           ${S.map((r, i) => `<tr><td data-l="الطالبة"><b>${esc(r.user.name)}</b></td><td data-l="حفظ جديد">${ar(r.newVerses)} آية</td><td data-l="مراجعة">${ar(r.reviewVerses)} آية</td>
             <td data-l="الاختبارات">${r.quizzes.count ? ar(r.quizzes.ok) + '/' + ar(r.quizzes.total) : '—'}</td><td data-l="الحضور">${r.attendance.pct == null ? '—' : pct(r.attendance.pct)}</td>
@@ -777,7 +780,7 @@
       $('#addS', body).onclick = () => groups.some(x => x.active) ? userForm(null, reload, { groupId: $('#qg', body).value }) : App.toast('أنشئي حلقة أولًا');
     }
     async function lg() {
-      body.innerHTML = '${UI.skel()}';
+      body.innerHTML = UI.skel();
       const r = await Auth.call('audit', { limit: 500 }); if (!alive(el)) return;
       if (!r.ok) { body.innerHTML = `<p class="alert">${esc(r.error)}</p>`; return; }
       body.innerHTML = `<div class="card"><h3>سجل التعديلات</h3><p class="mute sm">كل إضافة أو تعديل أو حذف: مين عمله وإمتى. لا يمكن تعديل هذا السجل من المنصة.</p>

@@ -5,18 +5,18 @@ window.UI = (() => {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ar = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
   /* عزل الأرقام والنطاقات والنسب والتواريخ عن اتجاه النص حتى لا تنعكس في الصفحات العربية */
-  const num = n => `<bdi class="num">${ar(n)}</bdi>`;
-  const pct = n => `<bdi class="num">${ar(n)}٪</bdi>`;
-  const rng = (a, b) => `<bdi class="num">${ar(a)}–${ar(b)}</bdi>`;
+  const num = n => `<bdi class="bnum">${ar(n)}</bdi>`;
+  const pct = n => `<bdi class="bnum">${ar(n)}٪</bdi>`;
+  const rng = (a, b) => `<bdi class="bnum">${ar(a)}–${ar(b)}</bdi>`;
   const MON = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
-  const dateAr = s => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return (d && MON[m - 1]) ? `<bdi class="num">${ar(d)} ${MON[m - 1]} ${ar(y)}</bdi>` : esc(s); };
+  const dateAr = s => { if (!s) return ''; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return (d && MON[m - 1]) ? `<bdi class="bnum">${ar(d)} ${MON[m - 1]} ${ar(y)}</bdi>` : esc(s); };
   /* هيكل تحميل يحافظ على شكل الصفحة بدل صفحة فارغة */
   const skel = () => '<div class="skel" role="status" aria-label="جارٍ التحميل"><i></i><i></i><i></i><span class="sr">جارٍ التحميل…</span></div>';
   /* يلوّن الاقتباسات القرآنية ﴿...﴾ داخل نصوص الشرح */
   const rich = s => esc(s).replace(/﴿([^﴾]*)﴾/g, '<span class="qq">﴿$1﴾</span>');
   /* كلمات الرسم العثماني تُعرض بخط المصحف دائمًا، وإلا تتقطع حروفها في خطوط الواجهة */
   const UTH = /[\u0610-\u061A\u064B-\u065F\u0670\u0671\u06CC\u06D6-\u06ED\u08D3-\u08FF]/;
-  const qf = s => esc(s).replace(/[^\s«»()\[\]،:؛]+/g, w => UTH.test(w) ? `<span class="qw">${w}</span>` : w).replace(/<\/span>(\s+)<span class="qw">/g, '$1').replace(/[٠-٩]+(?:[–\/-][٠-٩]+)*/g, m => `<bdi class="num">${m}</bdi>`);
+  const qf = s => esc(s).replace(/[^\s«»()\[\]،:؛]+/g, w => UTH.test(w) ? `<span class="qw">${w}</span>` : w).replace(/<\/span>(\s+)<span class="qw">/g, '$1').replace(/[٠-٩]+(?:[–\/-][٠-٩]+)*/g, m => `<bdi class="bnum">${m}</bdi>`);
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   const ST = { new: 'لم تبدأ', doing: 'قيد الحفظ', review: 'تحتاج مراجعة', saved: 'محفوظة', master: 'متقنة' };

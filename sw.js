@@ -1,7 +1,7 @@
 /* عامل الخدمة: يجعل المنصة تعمل كتطبيق، والصفحات التي فُتحت من قبل تعمل دون إنترنت.
    الاستراتيجية: الشبكة أولًا (فتظهر أي تحديثات فورًا)، والنسخة المحفوظة عند انقطاع الإنترنت أو بطئه الشديد.
    صور المصحف: من النسخة المحفوظة أولًا لأنها لا تتغير. عند أي تحديث كبير غيّري رقم الإصدار. */
-const V = 'ahl-albaqarah-v12';
+const V = 'ahl-albaqarah-v13';
 const PAGES = 'ahl-albaqarah-pages'; /* صور المصحف لا تتغير: مخزن مستقل لا يُمسح مع التحديثات */
 const SHELL = ['./', './index.html', './css/style.css', './manifest.webmanifest', './images/logo.jpg', './images/rub-end.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
