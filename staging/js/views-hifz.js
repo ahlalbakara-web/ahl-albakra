@@ -127,6 +127,8 @@
         <button class="btn sm pri" id="pPlay">${UI.icon('play')} استمعي<span class="lg"> للصفحة</span></button>
         <button class="btn sm" id="pPause" disabled aria-label="إيقاف مؤقت" title="إيقاف مؤقت">${UI.icon('pause')}</button>
         <button class="btn sm" id="pStop" disabled aria-label="إنهاء التلاوة" title="إنهاء التلاوة">${UI.icon('stop')}</button>
+        <label class="prep">تكرار الصفحة <select class="inp" id="pRep" aria-label="عدد مرات تكرار الصفحة">${[1,3,5,10].map(n=>`<option value="${n}">${ar(n)}</option>`).join('')}<option value="0">مستمر</option></select></label>
+        <span class="now" id="pRepNow" aria-live="polite"></span>
         <span class="now" id="pNow"></span>
         <span class="sp"></span>
         ${Feedback.btn('الحفظ بالصفحة · صفحة ' + ar(page))}
@@ -188,14 +190,17 @@
     $('#pPlay', el).onclick = () => {
       $('#pMsg', el).innerHTML = '';
       UI.playSeq(full, {
+        repeat: +$('#pRep', el).value,
+        title: 'سورة البقرة · صفحة ' + page,
+        onRepeat: (r, t) => { $('#pRepNow', el).textContent = t ? `التكرار ${ar(r)} من ${ar(t)}` : `التكرار ${ar(r)} · مستمر`; },
         onVerse: n => { $('#pNow', el).innerHTML = `الآية <b>${ar(n)}</b> (${ar(full.indexOf(n) + 1)} من ${ar(full.length)})`; mark(n); },
-        onEnd: () => { $('#pNow', el).textContent = 'انتهت التلاوة'; },
+        onEnd: () => { $('#pNow', el).textContent = 'انتهت التلاوة'; $('#pRepNow', el).textContent = ''; },
         onFail: () => { $('#pNow', el).textContent = '';
           $('#pMsg', el).innerHTML = `<p class="alert">التلاوة لا تعمل داخل هذه المعاينة، وستعمل بعد نشر المنصة. حتى ذلك الحين افتحي تلاوة آيات الصفحة:<br>${full.map(x => `<a href="${UI.audioUrl(x)}" target="_blank" rel="noopener">آية ${ar(x)}</a>`).join(' · ')}</p>`; }
       });
     };
     $('#pPause', el).onclick = () => UI.toggle();
-    $('#pStop', el).onclick = () => { UI.stop(); $('#pNow', el).textContent = ''; };
+    $('#pStop', el).onclick = () => { UI.stop(); $('#pNow', el).textContent = ''; $('#pRepNow', el).textContent = ''; };
 
     /* ===== الصفحة كاملة على الشاشة دون تمرير ===== */
     const img = $('#pimg', el), inner = $('#inner', el), ms = $('#mushaf', el);

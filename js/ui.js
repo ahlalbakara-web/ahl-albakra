@@ -91,11 +91,26 @@ window.UI = (() => {
 
   /* تلاوة متتابعة لمجموعة آيات (الصفحة كاملة) آية بعد آية */
   let seqOn = false;
+  function mediaSession(title) {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({ title, artist: 'الشيخ محمود خليل الحصري', album: 'رحلة أهل البقرة' });
+      navigator.mediaSession.setActionHandler('play', resume);
+      navigator.mediaSession.setActionHandler('pause', pause);
+      navigator.mediaSession.setActionHandler('stop', stop);
+    } catch (e) {}
+  }
   function playSeq(list, o) {
-    stop(); seqOn = true; paused = false; let i = 0;
+    stop(); seqOn = true; paused = false; let i = 0, round = 1;
+    const total = o.repeat || 1; /* 0 = تكرار مستمر */
+    mediaSession(o.title || 'تلاوة الصفحة');
+    o.onRepeat && o.onRepeat(round, total);
     const next = () => {
       if (!seqOn) return;
-      if (i >= list.length) { seqOn = false; audio = null; emit('stop'); o.onEnd && o.onEnd(); return; }
+      if (i >= list.length) {
+        if (total === 0 || round < total) { round++; i = 0; o.onRepeat && o.onRepeat(round, total); }
+        else { seqOn = false; audio = null; emit('stop'); o.onEnd && o.onEnd(); return; }
+      }
       const n = list[i++]; curN = n; o.onVerse && o.onVerse(n);
       audio = new Audio(url(n));
       audio.onended = next;

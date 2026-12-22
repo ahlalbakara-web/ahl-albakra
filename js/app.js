@@ -206,4 +206,4 @@
 }
 
 /* تثبيت المنصة كتطبيق على الشاشة الرئيسية (يعمل على الرابط الرسمي؛ تتجاهله بيئات المعاينة) */
-if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js?v=17',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}).catch(() => {}); } catch (e) {} }
+if ('serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js?v=18',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}).catch(() => {}); } catch (e) {} }
