@@ -122,7 +122,7 @@
           <li><b>متقنة:</b> نجحتِ فيها في يومين مختلفين على الأقل.</li>
           <li><b>تحتاج مراجعة:</b> آخر إجابة عليها خاطئة، أو علّمتِها بنفسك للمراجعة.</li>
         </ul>
-        <p class="mute" style="font-size:17px">التقدم محفوظ الآن على هذا الجهاز فقط. عند النشر على Google Apps Script سيُحفظ في Google Sheets ليظهر على أي جهاز.</p>
+        <p class="mute" style="font-size:17px">${Auth.demo ? 'نسخة تجريبية: تقدمك محفوظ على هذا الجهاز فقط.' : 'تقدمك محفوظ في حسابك، ويظهر على أي جهاز تسجلين الدخول منه.'}</p>
         <button class="btn sm warn" id="reset">مسح كل تقدمي</button>
         <div id="resetQ"></div>
       </details>`;
