@@ -1,14 +1,29 @@
 import assert from "node:assert";
 import { handleRequest, hashPw } from "../functions/api/index.ts";
 
+let MAX_ROWS = 1000;
 // Minimal supabase-js stub: from().select/insert/update().eq/delete().eq/upsert
 function stubDb(tables) {
   return { from(table) {
     tables[table] ??= [];
     const rows = tables[table];
     return {
-      select: async (cols) => ({ data: rows.map(r => cols === "*" ? { ...r } :
-        Object.fromEntries(cols.split(",").map(c => [c, r[c]]))), error: null }),
+      // Like Supabase: a query never returns more than MAX_ROWS rows, and gives no error
+      select: (cols, opt) => {
+        let out = [...rows], lo = 0, n = Infinity; const ord = [];
+        const q = {
+          eq: (c, v) => { out = out.filter(r => r[c] === v); return q; },
+          order: (c, o) => { ord.push([c, o?.ascending === false ? -1 : 1]); return q; },
+          range: (a, b) => { lo = a; n = b - a + 1; return q; },
+          limit: (k) => { n = k; return q; },
+          then: (res) => {
+            out.sort((x, y) => { for (const [c, d] of ord) if (x[c] !== y[c]) return x[c] < y[c] ? -d : d; return 0; });
+            const data = out.slice(lo, lo + Math.min(n, MAX_ROWS)).map(r => cols === "*" ? { ...r } : Object.fromEntries(cols.split(",").map(c => [c, r[c]])));
+            res({ data, error: null, count: opt?.count ? out.length : null });
+          },
+        };
+        return q;
+      },
       insert: async (row) => { rows.push({ ...row }); return { error: null }; },
       upsert: async (row) => {
         const key = table === "progress" ? "userId" : "key";
@@ -75,6 +90,22 @@ assert.equal((await call("dash", { token: adminTok })).groups[0].count, 1);
 r = await call("resetVerse", { token: teachTok, userId: "ustu", verse: 1 });
 assert.equal(r.changed, true);
 assert.ok(tables.audit.length >= 5, "audit entries");
+// more than 1000 rows: nothing goes missing, also when the project's limit is lower than our page size
+for (let i = 0; i < 2500; i++) {
+  tables.sessions.unshift({ token: "old" + i, userId: "ustu", expires: Date.now() + 1e6 });
+  tables.audit.push({ id: i + 1, at: "2026-12-22", actorName: "", action: "a" + i, target: "", details: "" });
+  tables.attendance.push({ id: i + 1, groupId: "g1", userId: "ustu", date: "2025-01-01", status: "غائبة" });
+}
+tables.attendance.push({ id: 9999, groupId: "g1", userId: "ustu", date: "2026-11-05", status: "حاضرة" });
+for (const m of [1000, 400]) {
+  MAX_ROWS = m;
+  assert.equal((await call("me", { token: teachTok })).ok, true, "session beyond row 1000");
+  r = await call("report", { token: teachTok, userId: "ustu", from: "2026-11-01", to: "2026-11-30" });
+  assert.equal(r.report.attendance.days, 1, "attendance beyond row 1000");
+}
+MAX_ROWS = 1000;
+r = await call("audit", { token: adminTok, limit: 5 });
+assert.equal(r.items[0].action, "a2499", "newest audit entry first");
 // logout kills session
 await call("logout", { token: stuTok });
 assert.equal((await call("me", { token: stuTok })).code, "auth");

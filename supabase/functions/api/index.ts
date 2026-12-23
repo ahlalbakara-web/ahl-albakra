@@ -2,7 +2,7 @@
 // Same action names / request / response shapes, so the frontend only changes
 // its api URL in js/config.js. Service role only; RLS locked (see migration).
 // @ts-ignore Deno / Node test both resolve this at runtime in their env
-const VERSION = "1.7-supabase";
+const VERSION = "1.8-supabase";
 const ROLE_AR: any = { admin: "مشرفة", teacher: "معلمة", student: "طالبة" };
 const KIND_AR: any = { new: "حفظ جديد", review: "مراجعة", before: "محفوظ قبل المنصة" };
 const SESSION_DAYS = 60;
@@ -39,10 +39,29 @@ function rng(r: any) {
 const inRange = (d: string, R: any) => !!d && d >= R.from && d <= R.to;
 
 // ---- tiny data layer over supabase-js (stubbed in tests) ----
+// Supabase returns at most 1000 rows per request, silently, so all() reads page by page.
+// Oldest-first order matters: callers use "last row" as the newest one.
+const PAGE = 1000;
+const ORDER: any = {
+  users: ["createdAt", "id"], groups: ["createdAt", "id"], progress: ["userId"], attendance: ["id"],
+  homework: ["createdAt", "id"], notes: ["date", "id"], records: ["at", "id"], certificates: ["at", "id"],
+};
 async function all(db: any, table: string, cols = "*") {
-  const { data, error } = await db.from(table).select(cols);
+  const out: any[] = [];
+  for (;;) {
+    let q = db.from(table).select(cols, { count: "exact" });
+    for (const c of ORDER[table]) q = q.order(c, { ascending: true });
+    const { data, error, count } = await q.range(out.length, out.length + PAGE - 1);
+    if (error) throw new Error(error.message || String(error));
+    out.push(...(data || []));
+    // Compare with the real count, not PAGE: the project's row limit may be set below 1000.
+    if (!data?.length || out.length >= (count ?? 0)) return out;
+  }
+}
+async function one(db: any, table: string, col: string, val: any) {
+  const { data, error } = await db.from(table).select("*").eq(col, val).limit(1);
   if (error) throw new Error(error.message || String(error));
-  return data || [];
+  return (data || [])[0];
 }
 async function ins(db: any, table: string, row: any) {
   const { error } = await db.from(table).insert(row);
@@ -100,7 +119,7 @@ async function newSession(ctx: Ctx, u: any) {
 async function touch(ctx: Ctx, u: any) { u.lastLogin = now(); await upd(ctx.db, "users", { lastLogin: u.lastLogin }, "id", u.id); ctx.bust("users"); }
 async function auth(ctx: Ctx, token: string) {
   if (!token) return null;
-  const s = (await ctx.rows("sessions")).find((x: any) => x.token === token);
+  const s = await one(ctx.db, "sessions", "token", String(token));
   if (!s || +s.expires < Date.now()) return null;
   const u = await ctx.userById(s.userId);
   if (!u || !bool(u.active)) return null;
@@ -109,8 +128,7 @@ async function auth(ctx: Ctx, token: string) {
 async function login(ctx: Ctx, req: any) {
   const key = normUser(req.login), pw = String(req.password || "");
   if (!key || !pw) return { ok: false, error: "اكتبي رقم الموبايل أو اسم المستخدم وكلمة المرور." };
-  const failsRows = await all(ctx.db, "login_fails").catch(() => []);
-  const fr = failsRows.find((x: any) => x.key === key);
+  const fr = await one(ctx.db, "login_fails", "key", key).catch(() => null);
   const fresh = fr && Date.now() - new Date(fr.windowStart).getTime() < 900e3;
   if (fresh && fr.fails >= 8) return { ok: false, error: "محاولات كثيرة خاطئة. انتظري ١٥ دقيقة ثم حاولي مرة أخرى." };
   const ph = normPhone(key);
@@ -481,8 +499,9 @@ const API: any = {
   },
   audit: async (ctx: Ctx, r: any) => {
     need(isAdmin(ctx.me));
-    const a = (await ctx.rows("audit")).slice().reverse().slice(0, Math.min(+r.limit || 300, 1000));
-    return { ok: true, items: a.map((x: any) => ({ at: x.at, actor: x.actorName, action: x.action, target: x.target, details: x.details })) };
+    const { data, error } = await ctx.db.from("audit").select("*").order("id", { ascending: false }).limit(Math.min(+r.limit || 300, 1000));
+    if (error) throw new Error(error.message || String(error));
+    return { ok: true, items: (data || []).map((x: any) => ({ at: x.at, actor: x.actorName, action: x.action, target: x.target, details: x.details })) };
   },
 };
 
