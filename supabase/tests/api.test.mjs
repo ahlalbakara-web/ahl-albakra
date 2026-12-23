@@ -106,6 +106,15 @@ for (const m of [1000, 400]) {
 MAX_ROWS = 1000;
 r = await call("audit", { token: adminTok, limit: 5 });
 assert.equal(r.items[0].action, "a2499", "newest audit entry first");
+// backup: closed without the right key, pages through everything, never exposes sessions
+const bk = "k".repeat(40), bcall = (d, env = { BACKUP_KEY: bk }) => handleRequest({ action: "backup", ...d }, db, env);
+assert.equal((await bcall({ key: "" }, {})).ok, false, "backup off without secret");
+assert.equal((await bcall({ key: "short" }, { BACKUP_KEY: "short" })).ok, false, "short secret refused");
+assert.equal((await bcall({ key: "wrong", table: "users" })).ok, false);
+assert.equal((await bcall({ key: bk, token: adminTok, table: "sessions" })).ok, false, "sessions not exported");
+assert.ok(!(await bcall({ key: bk })).tables.includes("sessions"));
+r = await bcall({ key: bk, table: "attendance", from: 1000 });
+assert.equal(r.rows.length, 1000); assert.equal(r.total, tables.attendance.length);
 // logout kills session
 await call("logout", { token: stuTok });
 assert.equal((await call("me", { token: stuTok })).code, "auth");

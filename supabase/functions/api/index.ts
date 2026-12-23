@@ -2,7 +2,7 @@
 // Same action names / request / response shapes, so the frontend only changes
 // its api URL in js/config.js. Service role only; RLS locked (see migration).
 // @ts-ignore Deno / Node test both resolve this at runtime in their env
-const VERSION = "1.8-supabase";
+const VERSION = "1.9-supabase";
 const ROLE_AR: any = { admin: "مشرفة", teacher: "معلمة", student: "طالبة" };
 const KIND_AR: any = { new: "حفظ جديد", review: "مراجعة", before: "محفوظ قبل المنصة" };
 const SESSION_DAYS = 60;
@@ -44,7 +44,7 @@ const inRange = (d: string, R: any) => !!d && d >= R.from && d <= R.to;
 const PAGE = 1000;
 const ORDER: any = {
   users: ["createdAt", "id"], groups: ["createdAt", "id"], progress: ["userId"], attendance: ["id"],
-  homework: ["createdAt", "id"], notes: ["date", "id"], records: ["at", "id"], certificates: ["at", "id"],
+  homework: ["createdAt", "id"], notes: ["date", "id"], records: ["at", "id"], certificates: ["at", "id"], audit: ["id"],
 };
 async function all(db: any, table: string, cols = "*") {
   const out: any[] = [];
@@ -505,12 +505,32 @@ const API: any = {
   },
 };
 
+// Daily backup (supabase/scripts/daily-backup.gs). Read-only, guarded by its own secret
+// BACKUP_KEY instead of a user session; disabled while the secret is missing or short.
+// Sessions and login_fails are left out: they are temporary, and session tokens are live credentials.
+const BACKUP_TABLES = ["users", "groups", "progress", "attendance", "homework", "notes", "records", "certificates", "audit"];
+async function backupTable(ctx: Ctx, r: any, env: any) {
+  const key = String(env.BACKUP_KEY || "");
+  // Hash both sides so the comparison time says nothing about the key
+  if (key.length < 32 || await sha256(String(r.key || "")) !== await sha256(key)) return { ok: false, error: "طلب غير معروف" };
+  if (!r.table) return { ok: true, version: VERSION, tables: BACKUP_TABLES };
+  need(BACKUP_TABLES.includes(r.table), "جدول غير معروف.");
+  // One page per request keeps each response small; progress rows can reach 225 KB each
+  const from = Math.max(0, Math.floor(+r.from || 0)), size = r.table === "progress" ? 50 : PAGE;
+  let q = ctx.db.from(r.table).select("*", { count: "exact" });
+  for (const c of ORDER[r.table]) q = q.order(c, { ascending: true });
+  const { data, error, count } = await q.range(from, from + size - 1);
+  if (error) throw new Error(error.message || String(error));
+  return { ok: true, rows: data || [], total: count ?? 0 };
+}
+
 export async function handleRequest(req: any, db: any, env: any = {}) {
   const ctx = new Ctx(db);
   try {
     const a = String(req?.action || "");
     if (a === "login") return await login(ctx, req);
     if (a === "google") return await googleLogin(ctx, req, env);
+    if (a === "backup") return await backupTable(ctx, req, env);
     if (!API[a]) return { ok: false, error: "طلب غير معروف" };
     ctx.me = await auth(ctx, req.token);
     if (!ctx.me) return { ok: false, code: "auth", error: "انتهت الجلسة، سجّلي الدخول مرة أخرى." };
@@ -531,6 +551,6 @@ if (typeof Deno !== "undefined" && Deno?.serve) {
     const { createClient } = await import("jsr:@supabase/supabase-js@2");
     const db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
     let req: any = {}; try { req = await request.json(); } catch {}
-    return new Response(JSON.stringify(await handleRequest(req, db, { GOOGLE_CLIENT_ID: Deno.env.get("GOOGLE_CLIENT_ID") })), { headers: cors });
+    return new Response(JSON.stringify(await handleRequest(req, db, { GOOGLE_CLIENT_ID: Deno.env.get("GOOGLE_CLIENT_ID"), BACKUP_KEY: Deno.env.get("BACKUP_KEY") })), { headers: cors });
   });
 }
